@@ -115,9 +115,20 @@ def real_install(base, exe, release):
         f.write(b"old-fixture")
     env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "PATH", "USERPROFILE",
                                       "PROGRAMFILES", "PROGRAMFILES(X86)") if k in os.environ}
+    # Edge can keep its own profile locked after the score window has closed.
+    # Leave that disposable profile to the hosted runner, apart from the installation fixture.
+    profile = Path(tempfile.mkdtemp(prefix="SGS Edge ", dir=os.environ["RUNNER_TEMP"])).resolve()
     for name in ("TEMP", "TMP", "APPDATA", "LOCALAPPDATA"):
-        (base / name).mkdir()
-        env[name] = str(base / name)
+        (profile / name).mkdir()
+        env[name] = str(profile / name)
+    sys.path.insert(0, str(HERE.parent / "服务"))
+    from league import experience
+    demo = experience()
+    demo["name"] = "升级前的积分册"
+    book = profile / "LOCALAPPDATA" / "SGSGuandan" / "MVP" / "scorebook-v1.json"
+    book.parent.mkdir(parents=True)
+    original_book = json.dumps(dict(format=1, selected=demo["id"], terms=[demo], rev=17)).encode()
+    book.write_bytes(original_book)
     with patch.dict(os.environ, env, clear=True):
         source = subprocess.Popen([str(target)], cwd=base, creationflags=4)  # CREATE_SUSPENDED
         calls, children = [], []
@@ -137,6 +148,8 @@ def real_install(base, exe, release):
                 assert hashlib.sha256(target.read_bytes()).hexdigest() == release.digest
                 assert len(children) == 1
                 stop_panel(children[0])
+                assert book.read_bytes() == original_book
+                print("PASS pre-existing local scorebook preserved byte for byte")
                 print("PASS mapped EXE renamed, verified update installed, native window acknowledged and closed")
             finally:
                 item.cancel()
