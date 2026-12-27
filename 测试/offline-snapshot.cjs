@@ -61,6 +61,16 @@ async function run() {
     assert(!(await get('body')).includes('甲一'));
     await put(1,b);
     assert((await get('#status')).includes('内容一致'));
+    // Renaming a restored term from the UI increments the label cache revision on every desk.
+    const renamed = structuredClone(b);
+    renamed.term.name = '秋季联赛';
+    for (const desk of renamed.term.desks) desk.labels = (desk.labels || 0) + 1;
+    await put(1,renamed);
+    assert((await get('#status')).includes('内容一致'), 'a term rename after restore changed the comparison');
+    renamed.term.teams[0].name = '队伍已改名';
+    await put(1,renamed);
+    assert((await get('#matches')).includes('队伍'), 'actual team names must still be checked');
+    await put(1,b);
     await p.locator('#names').check();
     assert((await get('body')).includes('甲一'));
     await p.locator('#names').uncheck();
@@ -79,6 +89,7 @@ async function run() {
     await different((t,g)=>g.signer='记分甲','记分署名');
     await different(t=>t.first=6,'头游分值');
     await different(t=>t.teams[0].p1='测试甲','搭档');
+    await different(t=>t.desks[0].version++,'版本');
     await different(t=>{
       const ids=t.teams.map(x=>x.id);
       t.calendar={id:'abcdef0011223344',roster:ids,rounds:[{day:'2026-12-20',pairs:[ids],bye:null}]};
