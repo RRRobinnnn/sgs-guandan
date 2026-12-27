@@ -53,7 +53,7 @@ try {
     if ($child.ExitCode -ne 0) { throw "Native self-test failed with exit code $($child.ExitCode)" }
     $reportFile = Join-Path $folder 'sgs-smoke.json'
     $report = Get-Content -LiteralPath $reportFile -Encoding UTF8 -Raw | ConvertFrom-Json
-    if ($report.challenge -cne $challenge -or $report.version -cne '1.0.0' -or
+    if ($report.challenge -cne $challenge -or $report.version -cne '1.1.0' -or
         $report.python -cne '3.14.11' -or $report.static -lt 72 -or $report.webp -ne 33 -or
         $report.games -ne 4 -or ($report.points -join ',') -ne '22,18') {
         throw "Unexpected Windows self-test report"

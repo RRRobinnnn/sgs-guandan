@@ -1,6 +1,7 @@
 """Build a self-contained Windows x64 executable using Clang and LLVM lld-link."""
 import argparse
 import ast
+import base64
 from hashlib import sha256
 import io
 from pathlib import Path
@@ -99,7 +100,12 @@ def public_static(source):
 
 
 def app_files():
-    for name in ("dashboard.py", "panel.py", "smoke.py", "sgs.ico"):
+    key = application_bytes(HERE.parent / "更新" / "public-key.txt").strip()
+    raw = base64.b64decode(key, validate=True)
+    if len(raw) != 65 or raw[0] != 4 or base64.b64encode(raw) != key:
+        raise SystemExit("Windows 更新公钥无效。")
+    yield "public-key.txt", key
+    for name in ("dashboard.py", "panel.py", "smoke.py", "updater.py", "sgs.ico"):
         data = application_bytes(HERE / name)
         if name.endswith(".py"):
             compile(data, name, "exec")

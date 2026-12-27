@@ -1,5 +1,6 @@
 """Run the release normally on a disposable GitHub Windows VM. Never handles a login URL."""
 import ctypes as c
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -69,7 +70,11 @@ def browser_title_visible():
 def check_panel(client):
     main = wait_for(window, "first launch")
     wait_for(lambda: visible(main), "window visibility")
-    for i, text in enumerate(["打开积分板", "数据文件夹", "退出积分板"], start=101):
+    legacy = hashlib.sha256(exe.read_bytes()).hexdigest() == "ba0f3302fa80f26221964d60e7b7a5f17dfb48f989145ecab1590770e63bcb3e"
+    labels = ["打开积分板", "数据文件夹", "退出积分板"]
+    if not legacy:
+        labels.append("检查更新")
+    for i, text in enumerate(labels, start=101):
         button = control(main, i)
         buffer = c.create_unicode_buffer(48)
         if not button or not visible(button) or not title(button, buffer, 48) or buffer.value != text:
@@ -79,7 +84,7 @@ def check_panel(client):
     term = data["terms"][0]
     if data["selected"] != term["id"] or not term["demo"] or len(term["teams"]) != 4 or term["first"] != 5:
         raise RuntimeError("Unexpected fresh experience book")
-    print("Normal startup: visible panel, three labelled controls, four demonstration pairs, first place 5.")
+    print(f"Normal startup: visible panel, {len(labels)} labelled controls, four demonstration pairs, first place 5.")
     # Only dismiss a no-browser warning owned by our test panel. No browser result is inferred.
     time.sleep(2)
     warning = closed_dialog(main)

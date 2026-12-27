@@ -28,3 +28,5 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'The standalone executable failed' }
           python -I -B -X utf8 ./Windows/check-desktop.py $exe
           if ($LASTEXITCODE -ne 0) { throw 'Window check failed' }
+          & ./Windows/test-update.ps1 -Exe $exe
+          if ($LASTEXITCODE -ne 0) { throw 'Update, relaunch or rollback failed' }

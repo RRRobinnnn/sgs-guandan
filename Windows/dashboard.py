@@ -104,13 +104,29 @@ def main():
     if sys.argv[1:] or os.name != "nt":
         return 10
     import panel
+    import updater
     directory = Path(os.environ["LOCALAPPDATA"]) / "SGSGuandan" / "MVP"
     try:
         with serving(directory) as hub:
-            panel.run(f"http://127.0.0.1:{hub.local.server_port}/#admin={hub.admin}", directory)
+            pending = panel.run(f"http://127.0.0.1:{hub.local.server_port}/#admin={hub.admin}", directory)
+        if pending:
+            try:
+                updater.install(pending)
+            except updater.UpdateError as exc:
+                panel.error(str(exc))
+                return 20
+            except Exception:
+                panel.error("更新未能完成。请检查原程序是否可写、是否被其他软件占用，然后重新打开。")
+                return 20
+            finally:
+                pending.cancel()
     except InUse:
+        if updater.READY in os.environ:
+            return 20
         panel.reopen()
     except Exception:
+        if updater.READY in os.environ:
+            return 20
         panel.error("未能打开本机积分板。请检查当前用户对下列文件夹的读写权限，保留其中的积分册再重试。\n\n" + str(directory))
         return 20
     return 0

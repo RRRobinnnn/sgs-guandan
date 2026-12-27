@@ -12,6 +12,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 import server
+import updater
 
 
 def request(hub, route, *, body=None, auth=None, status=200, raw=False, extra=None, headers_out=None):
@@ -170,7 +171,7 @@ def run(serving, exclusive, in_use):
     challenge = os.environ.get("SGS_SMOKE_CHALLENGE") if os.name == "nt" else None
     if challenge:
         assert re.fullmatch("[a-f0-9]{32}", challenge)
-        report = dict(challenge=challenge, version="1.0.0", python=sys.version.split()[0],
+        report = dict(challenge=challenge, version=updater.VERSION, python=sys.version.split()[0],
                       static=len(server.FILES), webp=33, games=4, points=[22, 18])
         with (Path(tempfile.gettempdir()) / "sgs-smoke.json").open("x", encoding="ascii") as stream:
             json.dump(report, stream)

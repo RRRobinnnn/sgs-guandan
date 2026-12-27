@@ -1,4 +1,4 @@
-# SGS 掼蛋积分板 · Windows x64 1.0.0
+# SGS 掼蛋积分板 · Windows x64 1.1.0
 
 ## 记分
 
@@ -13,6 +13,16 @@ Windows 10 或 11 x64 用户双击 EXE 即可。无需安装 Python。请使用�
 「数据文件夹」指向 `%LOCALAPPDATA%\SGSGuandan\MVP`。成绩在 `scorebook-v1.json`，历史快照在 `snapshots`。需要迁移时，退出程序后将整个文件夹安全备份。替换同版本格式的 EXE 不会替换成绩。
 
 需要跨网络同步时，在浏览器页面选择「联网联赛」并输入社团邀请码。共享联赛与本机积分册分开。加入联赛不会上传本机名单或比分。共享设备离开前先确认所有提交已收到回执，再退出登录。
+
+## 桌面版更新
+
+1.0.x 用户需要先手动下载安装一次 1.1.0。请把 EXE 放在可写的本机磁盘上，保留原来的积分册目录。启动后控制窗会在后台检查正式版，也可点「检查更新」。断网不会阻止记分。关闭提示就能稍后再查。
+
+1. 看到版本和发行说明后，点「是」下载。下载期间仍可查看积分板。更新包会做签名、长度、文件摘要和独立启动自检。
+2. **确认每桌都收到提交回执，再退出联网窗口。** 控制窗不能检测浏览器里待提交的成绩。校验结束后选择安装并重启，选「否」会取消本次更新。
+3. 重启后使用新打开的页面。若已开手机接入，请重新生成桌码。联网联赛请使用原有邀请码重新加入。原程序会留在同目录的 `SGS-旧版本-backup-随机编号.exe` 中。如果自动恢复失败，退出正在运行的版本后可以从此副本启动。
+
+安装只由 Windows 本机控制窗发起。清单固定从 [GitHub 最新正式发布](https://github.com/RRRobinnnn/sgs-guandan/releases/latest/download/sgs-update.json) 获取，使用内嵌公钥和 Windows CNG 验证 P-256 签名，只接受更高的三段式版本。EXE 仅从原仓库对应版本标签下载。启动时不上传成绩、姓名、邀请码或密钥。更新签名独立于 Windows Authenticode，首次安装仍可能受 SmartScreen 或学校设备策略限制。
 
 ## 构建
 
@@ -44,12 +54,18 @@ Windows 上使用 PowerShell 实测成品。可选 `-Sha256` 参数接收期望�
 
 脚本在含中文和空格的临时目录里启动 `EXE --self-test`。自测使用独立的环境变量和系统目录搜索路径，创建并销毁隐藏的 Win32 控制窗，不打开浏览器，不读取已有积分册，不访问公网。验证脚本核对本次测试回执、内置 Python 版本及比分，最后检查临时目录为空。退出码 10 至 14 分别表示启动参数、资源、临时目录、写入文件或启动进程失败。退出码 15 表示内置 Python 子进程返回 `0xc000007b`。默认浏览器自动打开、同一 Wi-Fi 下真实手机扫码、线上服务和关闭窗口后的停服还需单独验收。
 
+## 更新测试
+
+在 Mac 或 Linux 上用 `python3 -I -B Windows/test-update.py` 可测试版本和地址、下载损坏、启动失败回退、安装前源文件及目标文件被修改。此项不验证 Windows 系统接口。
+
+在隔离的 GitHub 托管 Windows x64 运行器上使用 PowerShell 7.3 以上，执行 `& ./Windows/test-update.ps1 -Exe $exe`。提供正式签名清单时加 `-Manifest $manifest`。脚本在内存中创建临时测试密钥，不读取正式私钥。它使用合成清单验证签名、下载校验和异常路径，再用已加载的候选 EXE 模拟旧版，检查安装、启动握手与正常退出。测试不向正式包添加跳过验证的开关。
+
 ## 手动验证候选版
 
-将 `v1.0.0-r2` 的候选文件命名为 `SGS-Guandan-Windows-x64.exe`。在 GitHub Actions 手动运行 `Verify Windows x64 candidate v1.0.0-r2`，填写来自构建机的 64 位 SHA-256。也可以从仓库根目录通过 GitHub CLI 启动。
+将候选文件命名为 `SGS-Guandan-Windows-x64.exe`。在 GitHub Actions 手动运行 [Windows 验证工作流](../.github/workflows/windows-candidate.yml)，核对目标发布标签并填写来自构建机的 64 位 SHA-256。
 
 ```sh
 gh workflow run windows-candidate.yml -f sha256="$EXPECTED_SHA256"
 ```
 
-该工作流在手动触发时启动 Windows x64 运行器，只读获取校验脚本和指定的候选 EXE。通过自测后，在临时目录启动正常程序，检查可见控制窗、三个按钮、体验学期和正常退出。测试不读取浏览器地址，无法确认默认浏览器的交互。当前验证入口为 [windows-candidate.yml](../.github/workflows/windows-candidate.yml)。
+该工作流在临时目录启动正常程序，检查可见控制窗、四个按钮、体验学期和正常退出。查看运行日志时，请区分控制窗测试与独立浏览器测试。
