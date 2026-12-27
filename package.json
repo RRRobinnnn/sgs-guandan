@@ -1,0 +1,16 @@
+{
+  "name": "sgs-guandan",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SGS 掼蛋积分板本地开发和测试工具",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "test": "node --test 联机引擎/test-engine.mjs 测试/online-snapshot.mjs 测试/advisor-worker.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1",
+    "sharp": "0.35.6"
+  }
+}

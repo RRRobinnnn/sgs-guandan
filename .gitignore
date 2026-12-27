@@ -1,0 +1,32 @@
+# Private deployment, player records and credentials
+.env*
+*.access
+*.key
+*.pem
+*.p12
+**/.dev.vars*
+**/.wrangler/
+在线赛场/
+核验/
+*.sqlite*
+*.db*
+*.xlsx
+scorebook-*.json
+SGS*.json
+snapshots/
+备份/
+旧稿存档/
+# Derived material
+node_modules/
+__pycache__/
+*.py[cod]
+*.blend*
+*.app/
+*.dmg
+*.exe
+*.log
+*.zip
+.DS_Store
+派生/
+dist/
+build/

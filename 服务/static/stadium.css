@@ -1,0 +1,502 @@
+.venueCanvas,.reelCanvas,.reelCanvas img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.realVenue>img,.realVenue>video{visibility:hidden}
+.cineLaunch{display:flex;align-items:center;gap:7px;border:1px solid #fece7840;background:linear-gradient(120deg,#b178241b,#76233c22);color:#ffdda5;border-radius:10px;padding:10px 15px;font-size:14px;letter-spacing:.06em;white-space:nowrap}
+.cineLaunch:hover{border-color:#ffe7ad;background:#ffc45622}
+body.reelOn{overflow:hidden}
+.recruitReel{position:fixed;isolation:isolate;inset:0;z-index:3000;width:100%;height:100%;background:#030412;color:#fff5dd;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:5.5vw;--wide:clamp(38px,5vw,100px)}
+.reelCanvas{z-index:-2;overflow:hidden}
+.reelCanvas:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#0009,transparent 20%,transparent 80%,#030b1677),linear-gradient(90deg,#020513e8,#020513a6 23%,transparent 57%)}
+.reelCrest,.reelControls{display:flex;align-items:center;gap:18px;position:absolute;left:5.5vw;right:5.5vw}
+.reelCrest{top:max(48px,7vh);color:#fff4d4;font-size:clamp(16px,1.4vw,29px);letter-spacing:.19em;font-weight:600}
+.reelCrest img{width:clamp(74px,7vw,134px)}
+.reelText{width:44%;line-height:1.12;z-index:1;pointer-events:none}
+.reelText h1{font-size:var(--wide);line-height:1.18;font-weight:850;letter-spacing:-.025em;text-wrap:balance;text-shadow:0 0 45px #ebb95716}
+.reelText p{font-size:clamp(17px,1.63vw,30px);font-weight:450;line-height:1.7;margin-top:1em;letter-spacing:.03em;color:#dfebff}
+.reelTag{color:#fad493;letter-spacing:.22em;font-weight:660;font-size:clamp(12px,1.08vw,19px);padding-bottom:1.55em}
+.reelPass{display:none}
+[data-act="4"] .reelPass{display:flex;flex-direction:column;align-items:center;position:absolute;top:50%;transform:translateY(-50%);right:14%;border-radius:18px;border:1px solid #ffedb74d;padding:1.5vw 1.5vw 2vw;gap:10px;background:#030818d9;box-shadow:0 12px 52px #030518aa}
+.reelPass .qr{width:clamp(155px,16vw,354px);height:auto;border-radius:10px;margin-bottom:12px}
+.reelPass b{font-size:clamp(16px,1.45vw,27px)}.reelPass span{color:#d7e5fb;font-size:clamp(12px,1.02vw,22px)}
+.reelControls{bottom:5.5vh;opacity:0;transition:opacity .35s ease-out;justify-content:center;gap:12px;padding:12px}
+.reelControls input{min-width:60px;max-width:640px;flex:1;accent-color:#fbe1a5;background:transparent;border:0}
+.reelControls .btn{white-space:nowrap;color:#fff3d5;background:#080c1dcc;box-shadow:0 3px 14px #0004;min-width:46px;border:1px solid #fff3ce52}
+.recruitReel.awake .reelControls,.recruitReel.paused .reelControls,.reelControls:hover,.reelControls:has(:focus-visible){opacity:1}
+@media(max-width:740px){
+ .recruitReel{justify-content:end;padding:24px 24px max(115px,15svh)}
+ .reelCanvas{height:77%}
+ .reelCanvas:after{background:linear-gradient(0deg,#030412 2%,#03041233 34%,transparent 60%,#06071250)}
+ .reelCrest{top:max(26px,5vh);gap:12px}
+ .reelText{width:100%}.reelText h1{font-size:clamp(28px,7vw,42px)}.reelText p{font-size:15px}
+ .reelTag{padding-bottom:.92em}
+ .reelControls{bottom:20px;left:4%;right:4%;gap:8px}
+ .reelControls .btn{font-size:14px;padding:11px}
+ [data-act="4"] .reelPass{top:34%;right:50%;transform:translate(50%,-50%);padding:15px;min-width:200px}
+ .reelPass .qr{width:min(150px,23svh)}
+ .cineLaunch{min-height:38px;font-size:13px;padding:8px 11px}
+}
+@media(max-height:530px){.reelText h1{font-size:clamp(26px,7vh,46px)}.reelCrest{top:8%}.reelControls{bottom:1%}.reelPass .qr{width:29vh}.reelText p{font-size:15px}}
+
+/* Four thirty. The daylight edition shares the record-keeping controls with Classic. */
+@media screen {
+:root:has(body.arenaMode:not(.clubGate)),:root:has(body.clubGate),:root:has(:is(.castRoom,.awardScreen,.theatreView)){background:#f4f3ed;color-scheme:light}
+body.arenaMode:not(.clubGate),body.clubGate,body:has(:is(.castRoom,.awardScreen,.theatreView)){
+ --ink:#1d362d;--muted:#627168;--subtle:#3d5449;--line:#19362820;--well:#eeeee7;--panel:#fffef9;--raised:#fafaf6;
+ --fog:#224c3610;--paper:#f3f2eb;--gold:#90672d;--mint:#235847;--rose:#a24031;--blue:#235847;--red:#a34032;--green:#22674d;
+ --accentLine:#173d2b21;--shadow:0 3px 12px #27391d05;--smallShadow:0 1px 4px #16351a09;--radius:15px;
+ background:var(--paper);color:var(--ink);color-scheme:light;
+}
+body.arenaMode:not(.clubGate){--arenaInset:clamp(20px,4.4vw,120px)}
+body.clubGate{background:#eeeae0}
+.clubGate .clubCover{padding:0;display:grid;grid-template-columns:minmax(420px,42%) minmax(0,1fr);grid-template-rows:auto 1fr auto;color:#223f33;background:#f7f5ef;isolation:isolate}
+.clubGate .coverArt{grid-column:2;grid-row:1/-1;position:relative;inset:auto;align-self:stretch;height:100%;min-height:100%;width:100%;z-index:0}
+.clubGate .coverArt img{object-fit:cover;object-position:69% center}
+.clubGate .coverArt:after{display:none}
+.clubGate .clubCover>header,.clubGate .clubCover>section,.clubGate .clubCover>footer{grid-column:1;margin-inline:clamp(34px,5vw,110px);position:relative;z-index:1;max-width:552px}
+.clubGate .clubCover>header{margin-block:clamp(23px,5vh,90px);grid-row:1}
+.clubGate .clubCover .brand{color:#203d32}.clubGate .brand strong{font-size:17px}
+.clubGate .clubCover header a{background:none;color:#466052;border:0;font-size:14px;padding:11px 0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;white-space:nowrap}
+.clubGate .clubCover>section{grid-row:2;justify-self:stretch;padding:32px 0 54px}
+.clubGate .clubCover h1{color:#18372c;text-shadow:none;font:650 clamp(44px,4.3vw,91px)/1.26 "Songti SC","STSong","Noto Serif CJK SC",serif;letter-spacing:.015em;margin:19px 0 40px}
+.clubGate .coverKicker{color:#6d756a;font-size:14px;letter-spacing:.11em}
+.clubGate .clubCover .clubInvite{backdrop-filter:none;-webkit-backdrop-filter:none;background:transparent;box-shadow:none;border:0;padding:0;max-width:490px}
+.clubGate .clubCover .gold,.arenaMode:not(.clubGate) .btn:is(.gold,.dark,.light),.castRoom .light{
+ background:#214f3f;color:#fffef4;border:1px solid #1f4e3d;border-radius:10px;box-shadow:0 1px 3px #162f2310;font-weight:590}
+.clubGate .clubCover .gold:hover,.arenaMode:not(.clubGate) .btn:is(.gold,.dark,.light):hover{background:#183e31;color:#fff}
+:is(.clubGate,.arenaMode:not(.clubGate)) .cloudInput input{background:#fffefb;color:#1b3127;border-color:#d0d5cb}
+:is(.clubGate,.arenaMode:not(.clubGate)) .cloudInput input::placeholder{color:#737c72}
+.clubGate .clubCover .clubNote{border-color:#27392a26;margin-top:18px;padding-top:17px}
+.clubGate .clubCover footer{grid-row:3;letter-spacing:.06em;color:#647169;padding-bottom:5vh;font-size:13px}
+:is(.clubGate,.arenaMode:not(.clubGate)) :is(.clubNote,.clubInvite small,.clubPermission small,.clubPermission p){color:var(--muted);font-size:14px}
+.clubGate .joinError:not(:empty),.arenaMode:not(.clubGate) .joinError:not(:empty){color:#9f3025}
+.clubGate .brand .logo,.arenaMode:not(.clubGate) .brand .logo,.castRoom .brand .logo{filter:brightness(0) saturate(100%) invert(23%) sepia(14%) saturate(1003%) hue-rotate(103deg) brightness(95%)}
+body.arenaMode:not(.clubGate) .arenaBar{border-bottom:1px solid #22423318;background:#fffef9eb}
+body.arenaMode .arenaNav{max-width:1860px;gap:18px;padding-block:12px}
+body.arenaMode .arenaBrand b{color:var(--ink);border-color:#173c3129}
+.arenaBrand>.ico,.arenaMode :is(.arenaNav .sideNav,.arenaUtilities .tool){color:#52655c}
+.arenaMode .arenaNav .sideNav{border-radius:9px}
+.arenaMode .arenaNav .sideNav.current{color:#214e3c;background:#e2ede5;font-weight:660}
+.arenaMode .arenaNav .sideNav.current:after{display:none}
+.arenaMode .arenaNav .sideNav:hover,.arenaMode .arenaUtilities .tool:hover{background:#e9ece5;color:#17372c}
+.arenaMode .arenaUtilities{gap:5px}
+.clubGate .clubCover .btn.outline,.arenaMode .themeButton.classicMode,.arenaMode .arenaUtilities .clubBtn,.arenaMode .cineLaunch,.arenaMode .btn.outline{
+ color:#314e40;background:#fdfcf7;border:1px solid #233e2c29;box-shadow:none;border-radius:9px;letter-spacing:0}
+.clubGate .clubCover .btn.outline:hover,.arenaMode .themeButton.classicMode:hover,.arenaMode .arenaUtilities .clubBtn:hover,.arenaMode .cineLaunch:hover,.arenaMode .btn.outline:hover{background:#efeee7;border-color:#183b3259}
+.arenaMode .arenaUtilities .clubBtn.joined{color:#286048;background:#ecf4e9;border-color:#3f6d5014}
+.arenaMode .arenaUtilities .clubBtn.joined:before{content:"";display:block;width:7px;height:7px;border-radius:50%;background:#44875e}
+.arenaMode .arenaUtilities .clubBtn.joined .ico{display:none}
+.arenaMode .page{max-width:1860px}
+.arenaMode.arenaHome .page{padding-top:clamp(14px,2.45vh,30px)}
+.arenaMode .arenaTables h1{font-size:clamp(19px,1.85vw,28px);letter-spacing:.015em}
+.arenaMode .arenaTables .deskTab{background:transparent;border-color:#21433725;border-radius:9px;color:#4e6358;font-weight:510}
+.arenaMode .arenaTables .deskTab.on{background:#fffef9;border-color:#9eae9f;box-shadow:0 2px 4px #22331a09;color:#143f32}
+.arenaMode .arenaTables .deskTab strong,.arenaMode .arenaTables .deskTab strong i{color:inherit}
+.arenaMode .arenaTables .deskTab:hover{background:#fdfdf9}
+.arenaMode .stadiumTools,.arenaMode .arenaToolsRight{gap:10px}
+.arenaMode .arenaToolsRight .btn{min-height:41px}
+.arenaMode .dateSwitch{border:1px solid #18322120;background:#fcfbf6;box-shadow:none;color:var(--ink)}
+.arenaMode .dateSwitch .tool,.arenaMode .dateLabel,.arenaMode .dateLabel .ico{color:#395847}
+.arenaMode .dateSwitch .tool:hover,.arenaMode .dateLabel:hover{background:#20473309;color:#1b3b2d}
+.arenaMode .titlebar .headingTerm,.arenaMode .nudge{color:#657267}
+.arenaMode :focus-visible,.clubGate :focus-visible,.arenaMode .dateLabel:focus-within{outline-color:#447c69}
+body.arenaMode:not(.clubGate) :is(.arenaDesk,.idleStage),.castRoom .castTable{
+ background:#ebe9dc;box-shadow:0 1px 3px #202b1811,0 6px 24px #26331c08;border:1px solid #14260d0a;
+ border-radius:19px;position:relative;display:grid;padding:0;isolation:isolate;overflow:hidden;color:#183629;align-items:stretch;justify-content:normal;
+}
+body.arenaMode:not(.clubGate) .arenaDesk{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr) auto;min-height:clamp(460px,min(48vw,69vh),836px)}
+.arenaMode:not(.clubGate) .arenaDesk:after,.arenaMode:not(.clubGate) .idleStage:after,.castRoom .castTable .stageLenses,.arenaMode:not(.clubGate) .arenaDesk .stageLenses{display:none}
+body.arenaMode:not(.clubGate) :is(.arenaDesk,.idleStage) .stageSet,.castRoom .castTable .stageSet{
+ position:absolute;inset:0;display:block;height:100%;width:100%;z-index:-1;overflow:hidden;grid-column:1;grid-row:1/3;
+ background:#98a18a url('afternoon.jpg') center 49% / cover no-repeat;
+}
+body.arenaMode:not(.clubGate) :is(.arenaDesk,.idleStage) .stageSet>img,.castRoom .castTable .stageSet>img{display:none}
+body.arenaMode:not(.clubGate) :is(.arenaDesk,.idleStage) .venueCanvas,.castTable .venueCanvas,.onFilm .venueCanvas{position:absolute;left:auto;top:auto;right:auto;bottom:auto;max-width:none;max-height:none;pointer-events:none}
+.arenaMode:not(.clubGate) .arenaDesk .deskHead{grid-row:1;grid-column:1;min-height:64px;padding:16px 19px 0;align-items:flex-start;gap:8px}
+.arenaMode:not(.clubGate) .arenaDesk .deskLabel,.arenaMode:not(.clubGate) .arenaDesk .deskHead .tools,.castRoom .castLabel{
+ background:#fffef5eb;box-shadow:0 2px 9px #252e1710;border:1px solid #ffffff63;border-radius:13px;color:#1b362c;
+ min-height:41px;gap:6px;padding:5px 12px;font-size:14px;line-height:1.45;text-shadow:none;align-items:center;
+ -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+}
+.arenaMode:not(.clubGate) .arenaDesk .deskHead .tools{padding:1px 3px;flex-wrap:nowrap;gap:0}
+.arenaMode:not(.clubGate) .arenaDesk .deskHead .tools button{border:none;background:transparent;color:#34483c;min-height:37px;box-shadow:none}
+.arenaMode:not(.clubGate) .arenaDesk .deskHead .tools button:hover{background:#1a302514;color:#143b2c}
+.arenaMode:not(.clubGate) .arenaDesk .deskId{color:#1b4533;font-size:20px}
+.arenaMode:not(.clubGate) .arenaDesk :is(.countTag,.arenaMargin){background:transparent;color:#365745;border:0;border-left:1px solid #25413026;border-radius:0;line-height:1.3;font-size:13px;margin:0;padding:3px 5px 3px 11px;box-shadow:none}
+.arenaMode:not(.clubGate) .arenaDesk .scoreZone{
+ position:relative;grid-row:2;grid-column:1;grid-template-columns:1fr auto 1fr;min-height:clamp(230px,min(30vw,42vh),550px);padding:0 3%;margin:0;
+}
+.arenaMode:not(.clubGate) .arenaDesk .scoreZone .competitor{color:#f7f6ec;max-width:36vw;text-shadow:0 2px 8px #020e09ad}
+.arenaMode:not(.clubGate) .arenaDesk .scoreZone .scoreNum{filter:none;background:none;color:inherit;text-shadow:0 2px 15px #172c2394}
+:is(.arenaDesk,.castTable):has(.scorerReady) :is(.competitor,.castSides){position:absolute!important;width:1px!important;height:1px!important;clip-path:inset(50%);overflow:hidden;margin:-1px}
+.arenaMode:not(.clubGate) .arenaDesk .angleControl{position:absolute;inset:0 10%;touch-action:pan-y;display:flex;align-items:flex-end;justify-content:center}
+.arenaMode:not(.clubGate) .angleControl div{opacity:0;transform:none;background:#f8f8f0dd;color:#395544;border:1px solid #fff8;margin:9px;box-shadow:0 2px 5px #24362813}
+.arenaMode:not(.clubGate) .angleControl:hover div,.arenaMode:not(.clubGate) .angleControl:focus-visible div,.arenaMode:not(.clubGate) .angleControl:active div{opacity:1}
+.arenaMode:not(.clubGate) .arenaDesk .playZone,.arenaMode:not(.clubGate) .idleStage .freshBoard{
+ width:100%;max-width:none;margin:0;grid-row:3;grid-column:1;display:grid;grid-template-columns:minmax(0,1fr);
+ padding:16px clamp(16px,3vw,40px) 19px;background:#fffef9;box-shadow:none;border:0;color:#203b30;align-self:end;min-height:124px;align-content:center;gap:10px;
+}
+.arenaMode:not(.clubGate) .arenaDesk .playZone .prompt{font-size:16px;font-weight:620;color:#293e33;text-shadow:none;margin:0;line-height:1.3;min-height:22px;gap:10px}
+.arenaMode:not(.clubGate) .arenaDesk .playZone .prompt .miniText{color:#396253;background:#eef3eb}
+.arenaMode:not(.clubGate) .arenaDesk .progressMarks i{border:0;background:#d9ded5;width:13px;height:5px}
+.arenaMode:not(.clubGate) .arenaDesk .progressMarks i:is(.a,.b){background:#485f50}
+.arenaMode:not(.clubGate) .arenaDesk .choices{gap:14px;width:min(100%,850px);margin-inline:auto}
+.arenaMode:not(.clubGate) .arenaDesk :is(.choose,.rankChoice){
+ border:1px solid #273e2b34;border-radius:12px;background:linear-gradient(180deg,#fbfaf4,#f0eee5);color:#263e31;box-shadow:inset 0 1px 0 #fff,0 2px 0 #dcdcd0,0 4px 8px #14241406;min-height:69px;
+ text-shadow:none;font-size:20px;font-weight:635;display:flex;align-items:center;justify-content:center;gap:14px;transition:.18s ease;filter:none}
+.arenaMode:not(.clubGate) .arenaDesk .choose span{display:grid;text-align:left;gap:3px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;min-width:0}
+.arenaMode:not(.clubGate) .arenaDesk .choose span small{display:block;font-size:13px;opacity:.79;font-weight:480;line-height:1.35;letter-spacing:.02em}
+.arenaMode:not(.clubGate) .arenaDesk .prompt b{color:#214331}
+.arenaMode:not(.clubGate) .arenaDesk :is(.choose,.rankChoice):hover{filter:brightness(.975);border-color:currentColor}
+.arenaMode:not(.clubGate) .arenaDesk :is(.choose,.rankChoice):active{transform:translateY(1px);filter:brightness(.94)}
+.arenaMode:not(.clubGate) .arenaDesk :is(.choose,.rankChoice) :is(.ico,small,kbd){color:inherit}
+.arenaMode:not(.clubGate) .arenaDesk .rankChoice{display:grid;gap:3px}
+.arenaMode:not(.clubGate) .arenaDesk kbd{background:#fff9;border:1px solid #0001;box-shadow:none}
+.arenaMode:not(.clubGate) .arenaDesk .playZone :is(.closedLine,.afterFour){margin:auto;max-width:940px;width:100%;color:#264535;border:none;box-shadow:none;background:transparent;min-height:66px;font-size:16px;justify-content:center}
+.arenaMode:not(.clubGate) .arenaDesk .playZone :is(.closedLine,.afterFour) .ico{color:currentColor}
+.arenaMode:not(.clubGate) .btn.glass{border-color:#213f2d35;color:#24442f;background:#f8f8f3}
+.arenaMode:not(.clubGate) .idleStage{grid-template-columns:100%;grid-template-rows:1fr 0 auto;min-height:clamp(445px,min(48vw,69vh),836px)}
+.arenaMode:not(.clubGate) .idleStage .freshBoard{padding-block:18px 22px;gap:6px;justify-items:center}
+.arenaMode:not(.clubGate) .idleStage .freshBoard h2{font-size:21px}
+.arenaMode:not(.clubGate) .idleStage .freshBoard p{color:#546454;font-size:14px;line-height:1.5;margin:0 0 6px}
+.arenaMode.arenaFocused:not(.phone) .arenaDesk{min-height:calc(100dvh - 20px)}
+.arenaMode.arenaFocused.native:not(.phone) .arenaDesk{min-height:calc(100dvh - 47px)}
+.arenaMode.arenaFocused:not(.phone) .arenaDesk .playZone{padding-bottom:24px}
+}
+
+@media screen{
+ .photoSlot{min-height:180px;width:100%;display:grid;place-items:center;background:#aaa48a22;padding:18px;border-radius:14px}
+ .photoSlot canvas{width:100%;max-height:56vh;object-fit:contain;display:block;transform:rotate(-1deg);box-shadow:0 8px 19px #18220d18}
+ dialog.keepsake{width:min(680px,calc(100% - 24px))}
+ .recruitReel{background:#192b23;color:#fffdf2}
+ .recruitReel .reelCanvas:after{background:linear-gradient(85deg,#132016d4 0%,#1526187a 38%,transparent 73%),linear-gradient(180deg,#14211a2b,transparent 45%,#14211936)}
+ .reelCrest img{filter:brightness(0) invert(1)}
+ .reelCrest{color:#fffdf2;font-weight:560}
+ .reelTag,.reelText p{color:#fffbe8;font-weight:480}
+ .reelText h1{font-family:"Songti SC","STSong","Noto Serif CJK SC",serif;font-weight:660;line-height:1.3;letter-spacing:.02em;text-shadow:none}
+ .reelCanvas .onFilm{position:absolute;inset:13% 1% 8% 39%;overflow:visible;z-index:2;pointer-events:none}
+ .reelPass .qr{border-radius:3px}
+ .recruitReel[data-act="4"] .reelPass{background:#fffef4f5;box-shadow:0 12px 48px #17211627;color:#244435;right:10%}
+ .reelPass span{color:#525c4f}
+ .reelControls .btn{color:#fffcec;background:#17241abf;border:1px solid #fff8e435}
+ .reelControls input{accent-color:#f8f7ed}
+ .castRoom.bigScreen{color:#203d30;background:#f5f3ec}
+ .castRoom .castTable .stageSet{grid-row:1/-1}
+ .castRoom .castLabel{grid-column:1;grid-row:1;margin:20px 24px 0;justify-self:start;align-self:start;min-height:44px;gap:14px;padding:7px 16px}
+ .castRoom .castLabel b{color:#143e2e;font-size:clamp(17px,1.55vw,30px)}
+ .castRoom .castLabel .onAir{background:#e1ebdf;color:#215943;box-shadow:none;font-weight:520;font-size:14px}
+ .castRoom .castLabel .onAir.paused{background:#faebd8;color:#78502c}
+ .castRoom .castLabel .onAir i{box-shadow:none}
+ .castRoom .castSign{grid-column:1;grid-row:3;align-self:end;justify-self:center;gap:19px;margin:0 20px 18px;background:#fffff5ec;padding:9px 19px;border-radius:12px;color:#1e4030;text-shadow:none}
+ .castRoom .castSign :is(b,span){color:inherit;text-shadow:none}
+ .castRoom :is(.castStop,.castTools .btn,.screenTools .btn,.brand strong){color:#264538;border-color:#2841262d}
+ .castRoom .castRail .castStop{background:#fdfcf8;border-color:#2841272d;color:#273d32}
+ .castRoom .castRail .castStop :is(span,b,small){color:inherit}
+ .castRoom .castRail .castStop.current{background:#e3eee5;border-color:#46735e;box-shadow:none}
+ .castRoom .glass,.castRoom .switcher .btn{color:#244333;border-color:#1b3c2628}
+ .castRoom .castTools .btn.light{color:white}
+ .castRoom .castRail .castStop em{background:#e2ddd0;color:#684f28}
+ .castRoom .screenTools .switcher{background:#e7ece2}
+ .castRoom .screenTools .switcher .on{background:#fdfcf5;color:var(--ink)}
+ .arenaMode:not(.clubGate) :is(.surface,.scoreLog,.liveRanking,.ruleAccess,.seasonInk,.teamTile,.teamCard,.rosterIntro,.drawHead,.advisorPanel,.fixture,.statTile){
+   color:var(--ink);border-color:#1837281c;box-shadow:0 1px 4px #23351c05;background:#fffef9
+ }
+ .arenaMode:not(.clubGate) :is(.sectionHead,.statHero,.scoreLog h2,.liveRanking h2,.liveRanking .nameLink,.perfRow,.reviewText,.personStats,.nameLink,.reviewCard h2,.rankHead){
+  color:var(--ink)
+ }
+ .arenaMode:not(.clubGate) :is(.miniText,.textBtn,.bottomLink,.inlineBtn,.miniRow,.nameLink small,.logResult span,.logIndex,.detailRoster,.dialogBody .hint,.formBtns,.dateLabel){color:#526459}
+ .arenaMode:not(.clubGate) .recordSource{color:#647568}
+ .arenaMode:not(.clubGate) :is(.textBtn,.bottomLink,.inlineBtn,.miniText):hover{background:#edf1e9;color:#204f39}
+ .arenaMode:not(.clubGate) :is(.switcher,.seg,.toggleGroup){background:#efefe9;border-color:#1736210a;box-shadow:none}
+ .arenaMode:not(.clubGate) .switcher .btn{color:#5b6a5f}
+ .arenaMode:not(.clubGate) .switcher .btn.on,.arenaMode:not(.clubGate) .switcher .btn[aria-pressed=true]{color:#173d2f;background:#fffef9;box-shadow:0 1px 4px #122f2416}
+ .arenaMode:not(.clubGate) :is(.leaderLinks,.logRow,.miniRow,.preface,.filterRow,.historySummary,.summaryCheck,.ranking tr,.detailScore,.statStrip>div,.personStats){
+   border-color:var(--line)
+ }
+ .arenaMode:not(.clubGate) :is(.summaryCheck,.preface,.historySummary,.statStrip>div){background:#f7f7ef;color:#516359}
+ .arenaMode:not(.clubGate) :is(.aText,.bText){color:#244236}
+ .arenaMode:not(.clubGate) :is(.logScore,.logScore .digit,.logScore b,.switcher button.on,.dialogHead h2,.titlebar h1){color:var(--ink)}
+ .arenaMode:not(.clubGate) :is(dialog,.dialogHead,.dialogBody){background:#fffef9;color:var(--ink);border-color:#12322014}
+ .arenaMode:not(.clubGate) dialog{box-shadow:0 20px 70px #17230e39,0 1px 4px #26342110}
+ .arenaMode:not(.clubGate) dialog::backdrop{background:#15211650;backdrop-filter:blur(6px)}
+ .arenaMode:not(.clubGate) :is(label,.dialogBody :is(b,strong,h3),.dialogHead .tool){color:var(--ink)}
+ .arenaMode:not(.clubGate) :is(input,select,textarea):not([type=checkbox],[type=range]){background:#fbfbf6;color:#24382c;border-color:#2a473533}
+ .arenaMode:not(.clubGate) input::placeholder,.arenaMode:not(.clubGate) textarea::placeholder{color:#788379}
+ .arenaMode:not(.clubGate) .clubConnected{background:#ecf3ec;border-color:#1e392923;color:#254535}
+ .arenaMode:not(.clubGate) .clubConnected :is(strong,p,span){color:inherit}
+ .arenaMode:not(.clubGate) .clubWarning,.arenaMode:not(.clubGate) .alert,.arenaMode:not(.clubGate) .dialogError{color:#824322;background:#ffefd9;border-color:#ae603435}
+ .arenaMode:not(.clubGate) :is(.dialogBody .warningText,.dangerText,.error){color:#a03522}
+ .arenaMode:not(.clubGate) .tableWrap th{background:#efefe8;color:#4f6356}
+ .arenaMode:not(.clubGate) .tableWrap :is(tr,td){background:transparent;color:var(--ink)}
+ .arenaMode:not(.clubGate) .tableWrap :is(.pointsCol,.strong){color:#236144}
+ .arenaMode:not(.clubGate) .tableWrap td:nth-child(2){background:#fffef9}
+ .arenaMode:not(.clubGate) :is(.place,.emptyIcon,.teamMark){box-shadow:none;background:#e9ece2;color:#455848;border-color:#22432f1a}
+ .arenaMode:not(.clubGate) .place.p1{background:#f7ebcf;color:#7b5520}
+ .arenaMode:not(.clubGate) .place.p2{background:#e8ede8;color:#3f5c4c}
+ .arenaMode:not(.clubGate) .place.p3{background:#f3e5d9;color:#8d4d2d}
+ .arenaMode:not(.clubGate) :is(.sideEb,.nudge,.seasonInk p,.countTag,.emptyIcon,.blank p,.logIndex span){color:#627568}
+ .arenaMode:not(.clubGate) :is(.reviewGrid,.teamTile,.teamCard,.people,.personStats,.historyPage,.rosterIntro,.drawHead,.advisorPanel,.fixtures) :is(h2,h3,strong,b){color:var(--ink)}
+ .arenaMode:not(.clubGate) :is(.rosterIntro,.drawHead,.advisorPanel):before{display:none}
+ .arenaMode:not(.clubGate) :is(.rosterIntro,.drawHead,.advisorPanel){padding:24px;--cover:0px;--edge:#fefdf9;min-height:0}
+ .arenaMode:not(.clubGate) :is(.rosterIntro,.drawHead,.advisorPanel) :is(p,small){color:#637065}
+ .arenaMode:not(.clubGate) .advisorTools .btn{background:#f0f4ec;color:#2a503c;border-color:#25433124}
+ .arenaMode:not(.clubGate) .advisorPanel .advisorAnswer{margin-left:0}
+ .arenaMode:not(.clubGate) .btn:is(.dark,.gold,.light) :is(strong,b,small){color:inherit}
+}
+
+@media screen{
+ .arenaMode:not(.clubGate) .arenaDesk .choose span.sep{display:inline;text-align:inherit;font-weight:400;color:inherit;opacity:.55;margin:0 3px}
+ .arenaMode:not(.clubGate) .arenaDesk .choose>span{gap:3px;min-width:0}
+ .arenaMode:not(.clubGate) .arenaDesk .choose>span small{white-space:normal}
+ .arenaMode .deskTab .tabNumber,.arenaMode .deskTab.on .tabNumber{color:inherit}
+ .arenaMode .deskTab.on .tabNumber{font-weight:645}
+ .photoSlot{grid-template-columns:minmax(0,1fr);overflow:hidden}
+ .photoSlot canvas{display:block;height:auto;min-width:0;width:100%;max-width:100%;max-height:52vh;object-fit:contain;box-shadow:none}
+ body.arenaMode .lowerStage :is(.liveRanking,.scoreLog){border:1px solid #2637261c;background:#fffef9;color:#203e2e}
+ .clubGate .clubCover .brand{min-width:0}
+ .clubGate .clubCover .cloudInput{max-width:100%;min-width:0}
+ .clubGate .clubCover .clubInvite{min-width:0}
+ .arenaMode:not(.clubGate) .clubPermission{border-color:var(--line)}
+ .arenaMode:not(.clubGate) .clubPermission .btn.textBtn{color:#993928}
+ .arenaMode:not(.clubGate) .clubInvite small,.arenaMode:not(.clubGate) .clubInvite p{color:#526658}
+ .arenaMode:not(.clubGate) .clubWarning .btn.gold{color:#fff}
+ .arenaMode:not(.clubGate) .arenaDesk .playZone .choices.three .rankChoice kbd{position:absolute;right:16px;top:50%;transform:translateY(-50%)}
+ .arenaMode:not(.clubGate) .arenaDesk .playZone .choices.three .rankChoice strong{font-size:18px;color:inherit}
+ .arenaMode:not(.clubGate) .arenaDesk .playZone .choices.three .rankChoice small{font-size:14px}
+ .arenaMode:not(.clubGate) .arenaDesk .playZone .closedLine .btn{color:#204433}
+ .arenaMode:not(.clubGate) .arenaDesk .playZone .closedLine .btn.light{color:#fffef9}
+}
+@media screen and (max-width:1280px){
+ .arenaMode .arenaUtilities .clubBtn.joined:before{display:none}
+ .arenaMode .arenaUtilities .clubBtn.joined .ico{display:block}
+ body.arenaMode:not(.clubGate){--arenaInset:clamp(18px,2.6vw,40px)}
+ .arenaMode .arenaUtilities .apiShortcut span{display:none}
+ .arenaMode .arenaUtilities .tool.apiShortcut{width:34px}
+ .arenaMode .arenaNav{gap:10px}
+}
+@media screen and (max-width:1060px){
+ body.arenaMode .arenaNav{gap:8px;flex-wrap:wrap;padding-block:9px 10px}
+ body.arenaMode .arenaNav nav{order:3;flex:1 0 100%;overflow:auto;padding:0;border-top:0}
+ body.arenaMode .arenaNav nav .sideNav{flex:1 0 auto;justify-content:center;min-height:39px;gap:6px}
+ .arenaMode .arenaUtilities .clubBtn{min-height:38px}
+ .arenaMode .arenaUtilities .apiShortcut span{display:inline}
+ .arenaMode .arenaUtilities .tool.apiShortcut{width:auto}
+}
+@media screen and (max-width:850px){
+ .clubGate .clubCover{grid-template-columns:100%;grid-template-rows:clamp(224px,37svh,430px) auto minmax(0,1fr) auto;min-height:100svh}
+ .clubGate .coverArt{height:100%;grid-column:1;grid-row:1;position:relative;inset:0;align-self:stretch}
+ .clubGate .coverArt img{object-position:61% 47%}
+ .clubGate .clubCover>section,.clubGate .clubCover>footer,.clubGate .clubCover>header{margin:0 auto;width:min(540px,calc(100% - 44px));min-width:0;padding:0}
+ .clubGate .clubCover>header{grid-row:2;margin:20px auto 5px}
+ .clubGate .clubCover>header .brand .logo{width:48px}
+ .clubGate .clubCover .brand strong{font-size:15px}
+ .clubGate .clubCover header a{font-size:13px}
+ .clubGate .clubCover>section{grid-row:3;align-self:start;justify-self:start;padding:15px 0 20px}
+ .clubGate .coverKicker{display:none}
+ .clubGate .clubCover h1{font-size:clamp(26px,7.65vw,44px);margin:0 0 23px;font-weight:620;letter-spacing:.012em}
+ .clubGate .clubCover h1 br{display:none}
+ .clubGate .clubCover .clubInvite{max-width:none}
+ .clubGate .clubCover footer{grid-row:4;line-height:1.55;font-size:12px;text-align:left;padding:0 0 max(21px,env(safe-area-inset-bottom))}
+ .clubGate .clubCover .clubInvite small,.clubGate .clubCover .clubNote{font-size:13px}
+ .clubGate .clubCover .cloudInput input{min-width:0;width:0;flex:1 1 0}
+ body.arenaMode .arenaToolsRight{flex-wrap:nowrap;display:flex;align-items:center;width:100%;justify-content:flex-end}
+ .arenaMode .arenaToolsRight .cineLaunch{margin-right:auto}
+ .arenaMode:not(.clubGate) .arenaDesk .playZone .choices.three .rankChoice kbd{display:none}
+ .arenaMode .stadiumTools{flex-wrap:wrap;gap:10px}
+ .arenaMode .arenaTables{max-width:100%;flex:1 0 100%}
+ .arenaMode .arenaTables .deskTabs{margin-bottom:0}
+ .castRoom .castLabel{margin:10px 11px 0;gap:8px;padding:5px 10px;flex-wrap:wrap}
+ .castRoom .castSign{padding:8px 14px;margin-bottom:12px;font-size:14px}
+}
+@media screen and (max-width:670px){
+ body.arenaMode:not(.clubGate){--arenaInset:13px}
+ body.arenaMode .arenaNav{padding-inline:12px;gap:5px}
+ body.arenaMode .arenaNav nav .sideNav{font-size:14px;padding-inline:10px}
+ body.arenaMode .arenaBrand{gap:5px;flex:1;min-width:0}
+ body.arenaMode .arenaBrand b{font-size:13px;padding-left:7px;max-width:25vw}
+ body.arenaMode .arenaBrand .brand{margin:0}
+ body.arenaMode .arenaBrand .brand .logo{width:37px}
+ .arenaMode .arenaUtilities{gap:1px}
+ .arenaMode .arenaUtilities .apiShortcut span{display:none}
+ .arenaMode .arenaUtilities :is(.clubBtn,.btn.tool){padding:0;min-height:37px;width:34px;justify-content:center}
+ .arenaMode .arenaUtilities .themeButton{padding-inline:7px;margin-left:5px;min-height:37px;font-size:13px}
+ .arenaMode .arenaToolsRight{display:flex;flex-wrap:nowrap;gap:7px;align-items:center}
+ .arenaMode .arenaToolsRight .cineLaunch{padding:7px 10px;gap:5px}
+ .arenaMode .arenaToolsRight .dateSwitch{justify-self:center;margin:0;min-width:0}
+ .arenaMode .arenaToolsRight .btn.gold{font-size:13px;gap:5px;padding-inline:10px}
+ .arenaMode .arenaToolsRight .dateSwitch .tool{min-width:29px;width:30px;min-height:38px}
+ .arenaMode .arenaToolsRight .dateLabel{min-height:39px;font-size:13px}
+ .arenaMode .arenaToolsRight .btn .ico{flex-shrink:0}
+ .arenaMode .arenaTables .deskTab{padding:6px 12px;height:41px}
+ .arenaMode .arenaTables h1{font-size:19px}
+ body.arenaMode:not(.clubGate) .arenaDesk{min-height:clamp(355px,54svh,474px);border-radius:15px}
+ .arenaMode:not(.clubGate) .arenaDesk .deskHead{flex-wrap:nowrap;display:flex;align-items:flex-start;justify-content:space-between;padding:9px 9px 0;gap:4px;min-height:46px}
+ .arenaMode:not(.clubGate) .arenaDesk .deskLabel{min-height:36px;gap:3px;padding:3px 7px;font-size:12px;flex-wrap:nowrap;white-space:nowrap;border-radius:10px}
+ .arenaMode:not(.clubGate) .arenaDesk .deskId{font-size:17px}
+ .arenaMode:not(.clubGate) .arenaDesk .countTag{font-size:12px;margin-left:3px;padding-inline:5px 1px}
+ .arenaMode:not(.clubGate) .arenaDesk .deskHead .tools{min-height:36px;padding:0 3px;margin:0;border-radius:10px}
+ .arenaMode:not(.clubGate) .arenaDesk .deskHead .tools .tool{width:32px;min-height:34px;height:34px;padding:0}
+ .arenaMode:not(.clubGate) .arenaDesk .deskHead .tools .tool .ico{width:16px}
+ .arenaMode:not(.clubGate) .arenaDesk .scoreZone{min-height:clamp(157px,47vw,280px);padding:0}
+ .arenaMode:not(.clubGate) .arenaDesk .playZone{padding:13px 11px 15px;gap:9px;min-height:108px;margin:0}
+ .arenaMode:not(.clubGate) .arenaDesk .playZone .prompt{font-size:14px;gap:7px}
+ .arenaMode:not(.clubGate) .arenaDesk .choices{gap:8px}
+ .arenaMode:not(.clubGate) .arenaDesk :is(.choose,.rankChoice){min-height:58px;font-size:16px;gap:7px;padding:6px 9px}
+ .arenaMode:not(.clubGate) .arenaDesk .choose span small{font-size:12px;white-space:normal}
+ .arenaMode:not(.clubGate) .arenaDesk .choose .ico{display:none}
+ .arenaMode:not(.clubGate) .arenaDesk .choose>span{text-align:center}
+ .arenaMode:not(.clubGate) .arenaDesk .playZone :is(.afterFour,.closedLine){font-size:14px;line-height:1.55;gap:8px;flex-wrap:wrap;min-height:54px;padding:0}
+ .arenaMode:not(.clubGate) .arenaDesk .playZone :is(.closedLine,.afterFour) .btn{min-height:42px;font-size:14px}
+ .arenaMode:not(.clubGate) .idleStage .freshBoard{padding:16px}
+ .arenaMode:not(.clubGate) .idleStage .freshBoard h2{font-size:18px}
+ .arenaMode:not(.clubGate) :is(.rosterIntro,.drawHead,.advisorPanel){padding:16px}
+ .recruitReel .reelCanvas{height:100%;background:#eeeae0}
+ .recruitReel .reelCanvas img{object-position:65% center}
+ .recruitReel .reelCanvas:after{background:linear-gradient(0deg,#0c2317ef 0%,#10261c9e 29%,transparent 61%,#1d2d1b40)}
+ .reelCanvas .onFilm{inset:10% -8% 46% -8%}
+ .reelText h1{font-size:clamp(28px,8vw,44px)}
+ .recruitReel[data-act="4"] .reelPass{right:50%;padding:13px}
+}
+@media screen and (max-width:395px){
+ .arenaMode .arenaToolsRight .cineLaunch .ico,.arenaMode .arenaToolsRight .dateLabel .ico{display:none}
+ .arenaMode .arenaToolsRight .btn.gold .ico{display:none}
+ body.arenaMode .arenaToolsRight{gap:5px}
+ .arenaMode .arenaToolsRight :is(.btn.gold,.cineLaunch){padding-inline:7px}
+ .arenaMode .arenaToolsRight .dateSwitch .tool{width:27px;min-width:27px}
+ .arenaMode:not(.clubGate) .arenaDesk .deskHead .tools .tool{width:29px}
+ .arenaMode .arenaUtilities .themeButton span{display:none}
+}
+@media screen and (max-width:345px){
+ .arenaMode .arenaToolsRight .dateLabel{font-size:12px}
+ .arenaMode .arenaToolsRight .dateSwitch .tool{width:24px;min-width:24px}
+ .arenaMode .arenaUtilities :is(.clubBtn,.btn.tool){width:29px}
+ body.arenaMode .arenaBrand b{max-width:16vw}
+ .arenaMode:not(.clubGate) .arenaDesk .deskHead .tools .tool{width:27px}
+ .arenaMode:not(.clubGate) .arenaDesk .deskHead .tools .tool[data-action=cineSound]{display:none}
+ .clubGate .clubCover>section,.clubGate .clubCover>footer,.clubGate .clubCover>header{width:calc(100% - 30px)}
+ .clubGate .clubCover .cloudInput{display:grid;grid-template-columns:100%}
+ .clubGate .clubCover .cloudInput input{width:100%}
+}
+
+@media screen{
+ .arenaMode:not(.clubGate) .seat:is(.a,.b){background:#e7eae1;color:#224337;box-shadow:none}
+ .arenaMode:not(.clubGate) .editor .rankChoice:not(.chosen){color:#354d3e;background:#f7f6ef;border-color:var(--line)}
+ .arenaMode:not(.clubGate) .editor .rankChoice.chosen{color:#fffdf7;background:#264e3f;outline-color:#264e3f}
+ .arenaMode:not(.clubGate) .freshBoard.daylightDraw{display:grid;grid-template-columns:46% minmax(0,1fr);grid-template-rows:1fr auto 1fr;align-content:center;justify-items:start;column-gap:clamp(20px,5vw,98px);row-gap:13px;text-align:left;position:relative;background:#fffef9;color:#223c30;padding:0 5% 0 0;border:1px solid var(--line);box-shadow:none;overflow:hidden;min-height:clamp(310px,40vh,520px)}
+ .arenaMode:not(.clubGate) .freshBoard.daylightDraw img{grid-column:1;grid-row:1/-1;position:static;width:100%;height:100%;object-fit:cover;object-position:60%;filter:none;transform:none;display:block;margin:0;max-height:none;align-self:stretch}
+ .arenaMode:not(.clubGate) .daylightDraw h2{align-self:end;font-size:clamp(23px,2.24vw,42px);font-weight:640;margin:26px 0 0}
+ .arenaMode:not(.clubGate) .daylightDraw p{max-width:33em;font-size:16px;line-height:1.75;color:#5a6c61;margin:0}
+ .arenaMode:not(.clubGate) .daylightDraw .actions{align-self:start;margin:9px 0 28px}
+ .arenaMode:not(.clubGate) .seasonInk img{display:none}
+ .arenaMode:not(.clubGate) .arenaDesk :is(.choose,.rankChoice):focus-visible{outline:3px solid #3d6655;outline-offset:3px}
+ .arenaMode:not(.clubGate) .arenaDesk :is(.choose,.rankChoice):active{box-shadow:none;transition-duration:60ms}
+ .arenaMode:not(.clubGate) .arenaDesk .arenaMargin{font-variant-numeric:tabular-nums}
+ .arenaMode:not(.clubGate) .angleControl div{transition:opacity .2s}
+ .arenaMode:not(.clubGate) .arenaDesk .scorerReady~.scoreZone:has(+.playZone .choose) .angleControl{cursor:pointer}
+ .arenaMode:not(.clubGate) .arenaDesk .angleControl:active{cursor:grabbing}
+ .castRoom :is(.castSide.a,.castSide.b) :is(strong,small){color:#fff9ed;text-shadow:0 2px 8px #1b251b8a}
+ .castRoom .castRail .castStop:is(.a,.b).current{background:#e3eee5;border-color:#46735e}
+}
+@media screen and (max-width:670px){
+ .arenaMode:not(.clubGate) .freshBoard.daylightDraw{display:flex;flex-direction:column;padding:0 18px 0;gap:12px;align-items:start}
+ .arenaMode:not(.clubGate) .freshBoard.daylightDraw img{width:calc(100% + 36px);margin:0 -18px;height:clamp(130px,25svh,280px)}
+ .arenaMode:not(.clubGate) .daylightDraw h2{align-self:start;margin:8px 0 0}
+ .arenaMode:not(.clubGate) .daylightDraw p{font-size:14px}
+ .arenaMode:not(.clubGate) .arenaDesk .deskHead .tools .tool[data-action=replayIntro]{display:none}
+ .arenaMode:not(.clubGate) .arenaDesk .arenaMargin{display:none}
+ .arenaMode:not(.clubGate) .arenaUtilities .clubBtn span{display:none}
+}
+@media screen and (max-width:420px){
+ .arenaMode:not(.clubGate) .arenaDesk .deskHead .tools .tool[data-action=cineSound]{display:none}
+}
+
+@media screen{
+ .bigScreen:is(.awardScreen,.castRoom,.theatreView){background:#f5f3ec;color:#1c392d}
+ .bigScreen:is(.awardScreen,.castRoom,.theatreView)::before{display:none}
+ .bigScreen:is(.awardScreen,.castRoom,.theatreView) :is(header,footer){border-color:#1c3f2e22;color:#455e4e}
+ .bigScreen:is(.awardScreen,.castRoom,.theatreView) :is(header,footer,.pagePicker) :is(.btn,.brand strong){color:#2b4738;border-color:#1b3c2628}
+ .bigScreen:is(.awardScreen,.castRoom,.theatreView) .brand .logo{filter:brightness(0) saturate(100%) invert(23%) sepia(14%) saturate(1003%) hue-rotate(103deg) brightness(95%)}
+ .bigScreen:is(.awardScreen,.castRoom,.theatreView) .brand>span{background:#24402d20}
+ .bigScreen:is(.awardScreen,.castRoom,.theatreView) .switcher{background:#e6ebe2;box-shadow:none}
+ .bigScreen:is(.awardScreen,.castRoom,.theatreView) .switcher .btn.on{color:#143b29;background:#fffef8;box-shadow:0 1px 4px #182f2211}
+ .bigScreen:is(.awardScreen,.castRoom,.theatreView) .glass:hover{background:#ebece6}
+ .theatreView .showIntro{min-height:0;gap:21px}
+ .theatreView .theatreCover{position:static;width:100%;height:clamp(140px,36vh,550px);border-radius:18px;object-position:50% 51%;mask-image:none}
+ .theatreView .introText,.theatreView .introText :is(.showTerm,h1,p){color:#254636;text-shadow:none}
+ .theatreView .showLine{color:#293e30;border-color:#203d241c}
+ .theatreView .showLine.hdr{color:#617566}
+ .theatreView .showLine :is(strong,b){color:#223f2d}
+ .theatreView .showLine.champion{background:#fffdf5;border-color:#29402f19}
+ .theatreView .showLine .place{color:#3c503e;background:#e1e7db}
+ .theatreView .showLine.champion .place{color:#6c501a;background:#f2e7cd}
+ .theatreView .castLink:hover{background:#fffdf5;box-shadow:inset 3px 0 #375e48}
+ .arenaMode:not(.clubGate) dialog .forecastStage :is(b,strong){color:#fffdf2}
+}
+@media screen and (max-width:880px),(max-height:560px){
+ .theatreView .showIntro .theatreCover{width:23vw;max-height:155px}
+ .bigScreen:is(.awardScreen,.castRoom,.theatreView) header{justify-content:center}
+ .bigScreen:is(.awardScreen,.castRoom,.theatreView) .screenTools{justify-content:center;flex-wrap:wrap}
+ .bigScreen:is(.awardScreen,.castRoom,.theatreView) .switcher .btn{padding-inline:8px}
+ .theatreView .showLine{font-size:13px;padding-inline:4px;gap:4px}
+ .theatreView .showLine b{font-size:15px}
+ .theatreView .showLine strong{font-size:17px}
+}
+
+#cutaway{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 52%;z-index:3;opacity:0;pointer-events:none}
+.reelCanvas:after{z-index:4;pointer-events:none}
+.recruitReel .reelCanvas .onFilm{z-index:5}
+@media (max-aspect-ratio:1/1){#cutaway{object-position:61% 50%}}
+
+.arenaMode .fieldTitle{clip-path:inset(50%);position:absolute;font-size:1px;line-height:1;width:1px;height:1px;margin:0;overflow:hidden;white-space:nowrap}
+
+/* Keep the camera and all controls stable as the two scoring steps change. */
+@media screen and (min-width:671px){
+ body.arenaMode:not(.clubGate) .arenaDesk .playZone{min-height:155px;padding-block:15px 16px;gap:9px}
+ body.arenaMode:not(.clubGate) .arenaDesk .playZone .prompt{min-height:36px}
+ body.arenaMode:not(.clubGate) .arenaDesk .playZone :is(.choose,.rankChoice){min-height:74px;padding-block:9px}
+ body.arenaMode:not(.clubGate) .arenaDesk .playZone .prompt .miniText{min-height:34px;padding-block:5px}
+}
+@media screen and (max-width:670px){
+ body.arenaMode:not(.clubGate) .arenaDesk .playZone{min-height:142px;padding-block:10px 14px}
+ body.arenaMode:not(.clubGate) .arenaDesk .playZone .prompt{min-height:39px;line-height:1.45}
+ body.arenaMode:not(.clubGate) .arenaDesk .playZone :is(.choose,.rankChoice){min-height:64px;padding-block:6px}
+ body.arenaMode:not(.clubGate) .arenaDesk .playZone .prompt .miniText{min-height:38px;white-space:nowrap}
+}
+@media screen and (min-width:671px) and (max-height:755px){
+ body.arenaMode:not(.clubGate) .arenaDesk .playZone{min-height:128px;padding-block:8px 11px;gap:6px}
+ body.arenaMode:not(.clubGate) .arenaDesk .playZone .prompt{min-height:34px}
+ body.arenaMode:not(.clubGate) .arenaDesk .playZone :is(.choose,.rankChoice){min-height:66px;padding-block:7px}
+}
+
+@media screen{
+ .bigScreen.castRoom footer .castTools .btn.light,.bigScreen:is(.awardScreen,.theatreView) footer .btn.light{background:#1e4d3d;color:#fffef9;border-color:#1e4d3d}
+ .bigScreen.castRoom footer .castTools .btn.light:disabled{background:#e0e5dd;color:#546258;border-color:#ced7cd}
+ .recruitReel .reelControls button.btn.glass{color:#fffcf6;background:#153427ed;border-color:#fffff554;backdrop-filter:blur(10px)}
+ .recruitReel .reelControls button.btn.glass:hover{background:#2d5945}
+}
+
+@media screen{
+ .phone.arenaMode .mast{background:#fbfbf7}
+ .phone.arenaMode .bar .nav,.phone.arenaMode .brand strong{color:#204031}
+ .phone.arenaMode .bar :is(.btn.themeButton,.btn.nav){min-height:44px;height:auto}
+ .phone.arenaMode .bar .themeButton{background:#e6eee4;color:#214c3b;border:1px solid #253d2515;box-shadow:none}
+ .phone.arenaMode .phonePage .phoneDay,.phone.arenaMode .phoneDay b{color:#40584c}
+ body.phone.arenaMode .arenaDesk .deskHead{gap:6px;padding:11px 9px 0}
+ .phone.arenaMode .sync{background:#f9fff4ee;border-radius:10px;padding:7px 10px;color:#264d3b;white-space:nowrap;font-size:13px}
+ .phone.arenaMode .sync.unsynced{background:#fff0d7;color:#774414}
+ .phone.arenaMode .phonePage .phoneHistory{background:#fffef9;color:#273f35}
+ .phone.arenaMode .phoneHistory :is(.sectionHead h2,.logScore,.pair,.codes,.logScore small,.preface,.undoHand,.tool,.logRow .team){color:#254636}
+ .phone.arenaMode .phonePage :is(.alert,.queueBox,.dayGuard){background:#fcf0da;color:#654316;border-color:#87673442}
+ .phone.arenaMode .phonePage :is(.alert,.queueBox,.dayGuard) :is(b,p,small,.outline){color:#684617}
+ .phone.arenaMode .phonePage .logRow,.phone.arenaMode .phonePage .codes{border-color:#20483920}
+ .phone.arenaMode .phonePage .btn.outline{background:#fffefa;color:#224534;border:1px solid #27423340;box-shadow:none}
+ .phone.arenaMode .arenaDesk .stageSet>img{display:none}
+ .phone.arenaMode .arenaDesk .angleControl{cursor:grab}
+ .phone.arenaMode .arenaDesk .angleControl div,.phone.arenaMode .arenaDesk .choices kbd{display:none}
+ .phone.arenaMode .phoneTip{color:#4c6356}
+ .phone.arenaMode .arenaDesk .deskLabel{flex-wrap:wrap}
+ @media (min-width:671px){
+  body.phone.arenaMode .arenaDesk{min-height:474px}
+  body.phone.arenaMode .arenaDesk .choices{gap:9px}
+  body.phone.arenaMode .arenaDesk .choices :is(.choose,.rankChoice){font-size:17px;padding:7px}
+  body.phone.arenaMode .arenaDesk .playZone{padding-inline:12px}
+ }
+}

@@ -32,10 +32,14 @@ async function run(){
  const scriptErrors=[];p.on('pageerror',e=>scriptErrors.push(e.name));
  let fixture;
  const planned=first?{0:'A2',2:'A3'}:{1:'B3',2:'B3',3:'B2'};
- const writes=[];let releaseAt=0,dropNext=false,seenAck=0,dropId='',retained=null;
+ const writes=[];let releaseAt=0,dropNext=false,interruptRead=false,seenAck=0,dropId='',retained=null;
  await p.route('**/*',async route=>{
   const rq=route.request(),t=new URL(rq.url());
   if(t.origin!==new URL(url).origin)return route.abort('blockedbyclient');
+  if(interruptRead&&t.pathname==='/api/read'){
+   interruptRead=false;
+   return route.abort('internetdisconnected');
+  }
   if(rq.method()!=='GET'&&rq.method()!=='HEAD'&&rq.method()!=='OPTIONS'){
    if(t.pathname!=='/api/write'||rq.method()!=='POST'||!fixture)return route.abort('blockedbyclient');
    const data=rq.postDataJSON();
@@ -138,8 +142,18 @@ async function run(){
   await retry.click();
   await p.waitForFunction(()=>!busy&&!!cloudUnsent);
   check(seenAck===200&&dropId===retained,'first reconnect did not commit with original id');
+  // The page can load but its initial read can fail. The same editor must be able
+  // to log back in without losing the already committed operation's receipt.
+  interruptRead=true;
   await p.reload({waitUntil:'domcontentloaded'});
+  await act(p,'clubRetry').waitFor();
+  check(!interruptRead,'initial read was not interrupted');
+  await p.locator('#joinCode').fill(code);
+  await p.locator('#leagueJoin button[type=submit]').click();
+  await p.locator('body[data-club=editor] #root[aria-busy=false]').waitFor();
   await retry.waitFor();
+  check(await p.evaluate(({id,req})=>T.id===id&&cloudUnsent?.req===req,{id:fixture.id,req:retained}),'editor rejoin lost the original request id');
+  log('interrupted first read on reload / rejoined by code / retained original request id');
   const retried=p.waitForResponse(r=>r.url()===url+'api/write'&&r.request().method()==='POST');
   await retry.click();check((await retried).status()===200,'idempotent ack missing');
   await retry.waitFor({state:'hidden'});

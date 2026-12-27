@@ -1,0 +1,60 @@
+/* Provider selection and local evidence. Shared with both desktop layouts. */
+dialog.aiDialog,dialog.simDialog,dialog.drawDialog{max-width:min(92vw,630px)}
+dialog.conversation{max-width:min(94vw,700px)}
+.aiDialog form,.drawDialog form{gap:12px}
+.aiDialog select{font-size:14px}
+.providerCards,.presence{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.providerCard{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:78px;border-radius:13px;border:1px solid var(--line);background:var(--well);text-align:left;padding:12px 16px;white-space:normal}
+.providerCard span{display:grid;gap:4px}
+.providerCard b{color:var(--ink);font-size:17px}
+.providerCard small{font-size:12px;font-weight:450;color:var(--muted)}
+.providerCard.chosen{border-color:#dfb778b8;background:linear-gradient(105deg,#443829b0,#42312242)}
+.providerCard i{display:flex;color:var(--muted)}.providerCard .ready{color:var(--mint)}
+.endpoint{color:var(--muted);font-weight:400;font-size:12px;overflow-wrap:anywhere}
+.providerActions,.advisorTop,.answerHeading,.tokenLine>span,.answerActions,.advisorTools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.providerActions,.advisorTop,.tokenLine>span,.answerHeading{justify-content:space-between}
+.tokenLine small{font-size:12px;color:var(--gold);font-weight:480}
+.connectionNote,.insightEvidence,.anonymized{background:#ffffff07;padding:11px 13px;color:#ebd6a6;font-size:13px;line-height:1.6;border-radius:9px;overflow-wrap:anywhere}
+.connectionNote.error,.providerActions .warningText{color:var(--rose)}
+.connectionNote.ok,.insightEvidence{background:#28806a23;color:#a8eace}
+.anonymized{color:var(--subtle);white-space:pre-wrap}
+.anonymized small{color:var(--muted);font-size:12px}
+.anonymized p{margin-top:3px}
+.aiDialog .payload pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:142px}
+.aiDialog input[type=password]{font-family:system-ui,sans-serif}
+.aiDialog .formBtns,.drawDialog .formBtns{margin-top:4px}
+.advisorPanel{position:relative;overflow:hidden;padding:20px 22px;margin-bottom:var(--gutter);border-color:#51b49345;
+  background:radial-gradient(ellipse at 12% -95%,#205d4b73,transparent 75%),var(--panel)}
+.advisorTop h2{display:flex;align-items:center;gap:9px;font-size:18px}
+.advisorTop h2 .ico{color:var(--gold)}
+.advisorTop p{font-size:14px;color:#b2bfbf;margin-top:7px}
+.advisorTop .btn{min-height:39px}
+.advisorTools{gap:9px;margin-top:16px}
+.advisorTools .btn{min-height:40px;font-size:14px;padding-inline:12px;gap:7px}
+.analysisChip{background:#ffffff07;border:1px solid #ffffff18;color:#ede8d9}
+.analysisChip .ico{color:var(--mint)}
+.advisorAnswer{border-top:1px solid var(--line);padding-top:16px;margin-top:20px}
+.advisorAnswer p,.analysisNote{white-space:pre-wrap;color:var(--subtle);line-height:1.8;margin-block:13px;overflow-wrap:anywhere}
+.answerHeading b{color:#efdaaf}.answerHeading small{color:var(--muted)}.answerActions .btn{font-size:13px}
+.simSheet,.suggestions{margin:14px 0}
+.simSheet>div,.pairLine{display:grid;gap:6px;align-items:center;grid-template-columns:1.25fr 1fr 1fr 1fr;border-bottom:1px solid var(--line);font-size:14px}
+.simSheet>div>*{padding:11px 0;text-align:center;overflow-wrap:anywhere}
+.simSheet>div>b{text-align:left}.simSheet>div>span{color:var(--subtle)}.simSheet>div>span.official{color:var(--gold);background:#dfb86413}
+.simSheet small{font-size:12px;opacity:.8}.simSheet strong{font:700 19px var(--digits)}
+.presence{max-height:36vh;overflow:auto;border-block:1px solid var(--line);padding:14px 4px}
+.presence .tick{border:1px solid var(--line);border-radius:11px;padding:11px;gap:12px;cursor:pointer}
+.presence input{flex:none}.presence label:has(input:checked){background:#34816514;border-color:#64d5a654}
+.presence span{overflow-wrap:anywhere;display:grid;gap:4px}.presence small{color:var(--muted)}
+.pairLine{grid-template-columns:1fr 30px 1fr auto;gap:12px;min-height:54px}
+.pairLine b{overflow-wrap:anywhere}.pairLine span{font:italic 600 13px Georgia,serif;color:var(--gold)}
+.pairLine small{color:var(--muted);font-weight:450}
+@media(hover:hover){.analysisChip:hover,.providerCard:hover,.presence .tick:hover{border-color:#91d1ac88;background-color:#ffffff0e}}
+@media(max-width:550px){.advisorPanel{padding:15px}.advisorTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.advisorTools .btn{font-size:13px;padding-inline:5px}.providerCards,.presence,.serviceFields{grid-template-columns:minmax(0,1fr)}.simSheet>div{font-size:12px}.simSheet small{display:block}.pairLine{gap:8px}.aiDialog .formBtns .btn{flex-grow:1}.providerCard{min-height:60px}.providerCard span{gap:2px}}
+
+.advisorActions{display:flex;align-items:center;gap:10px}
+@media(min-width:820px){
+  .advisorPanel:has(.advisorTools>:nth-child(8)){container:assistantPanel / inline-size}
+  .advisorTools:has(>:nth-child(8)){display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+  .advisorTools .analysisChip{padding-inline:6px}
+  @container assistantPanel (max-width:965px){.advisorTools:has(>:nth-child(8)){grid-template-columns:repeat(4,minmax(0,1fr))}}
+}

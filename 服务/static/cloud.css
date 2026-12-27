@@ -1,0 +1,81 @@
+/* Shared league. The first view is public. All competition data requires an invitation. */
+body[data-club] [hidden],.clubGate [hidden]{display:none!important}
+.clubBtn{display:flex;gap:8px;align-items:center;min-height:37px;padding:7px 12px;border:1px solid #72c8ff47;color:#aedaf7;background:#2775a520;border-radius:10px;font-size:13px;white-space:nowrap}
+.rail .clubBtn{min-height:40px;justify-content:flex-start;margin:6px 0;width:100%}
+.clubBtn.joined{background:#42efaf12;color:#95edcb;border-color:#7ff1c842}
+.clubBtn:hover,.clubBtn:focus-visible{color:white;border-color:currentColor}
+.clubWarning{font-size:14px;line-height:1.6;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid #fecc713a;background:#fead3421;color:#ffdfa3;border-radius:12px;padding:12px;margin-bottom:16px}
+.clubConnected{border-radius:14px;background:linear-gradient(108deg,#0e464d,#121f34);border:1px solid #77d4d04f;padding:18px;margin:0 0 15px}
+.clubConnected>div,.clubPermission,.clubPermission>div+div,.cloudInput{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.clubConnected strong{font-size:20px;overflow-wrap:anywhere;color:#f7ead2}
+.clubConnected span{font-size:13px;color:#96f1da;white-space:nowrap}
+.clubConnected p,.clubPermission p,.clubNote,.clubInvite small{font-size:13px;line-height:1.6;color:#b5c6ce;margin-top:.65em}
+.clubPermission{padding:16px 0;border-bottom:1px solid #dee8f125;flex-wrap:wrap}
+.clubPermission small{color:#b9c6cf;font-size:12px}
+.clubInvite .gold.wide{margin-bottom:18px}
+.clubInvite form{display:block}
+.clubInvite label{font-weight:600;display:block;margin-bottom:10px}
+.cloudInput{margin-bottom:8px;gap:8px;align-items:stretch}
+.cloudInput input{flex:1;width:100%;min-height:48px;padding:11px 14px;border-radius:10px;color:#fff;background:#050b18bf;border:1px solid #a2c7ea50;min-width:0;letter-spacing:.02em;font-size:16px}
+.cloudInput button{min-height:48px;white-space:nowrap}
+.joinError:not(:empty){color:#ffb09d;margin-top:12px;line-height:1.55;font-size:14px}
+.cloudInviteQr{display:grid;justify-items:center;gap:10px}
+.cloudInviteQr .qr{width:min(50vw,234px);height:auto;border-radius:9px}
+.cloudInviteQr code,.cloudPending{user-select:text;-webkit-user-select:text;font-size:14px;color:#fff0c4;background:#060c15;padding:10px 14px;border-radius:10px;overflow-wrap:anywhere;white-space:pre-wrap;max-width:100%;max-height:36vh;overflow:auto;line-height:1.5}
+.clubCover{position:relative;isolation:isolate;overflow:hidden;min-height:100vh;min-height:100svh;display:grid;grid-template-rows:auto 1fr auto;align-items:center;padding:clamp(22px,4.4vh,64px) clamp(22px,5.8vw,130px);background:#040818;color:#f7f7fc}
+.clubCover header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.clubCover header .brand{color:#fff}
+.clubCover header a{color:#e8d9b9;text-decoration:none;padding:10px 15px;border:1px solid #e6d9ba55;border-radius:24px;background:#151a26a0;font-size:14px}
+.clubCover header a:hover{border-color:#ffe5a4}
+.coverArt,.coverArt img,.coverArt:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.coverArt{z-index:-2;overflow:hidden}
+.coverArt:after{content:"";background:linear-gradient(90deg,#040818ef,#040818d9 23%,#04081830 54%,#04081800 74%),linear-gradient(0deg,#020510bf,transparent 25%,transparent 85%,#040918a1)}
+.clubCover section{max-width:560px;padding-block:52px;min-width:0}
+.coverKicker,.clubCover footer{font-size:13px;letter-spacing:.19em;color:#e6c895;font-weight:600}
+.clubCover h1{font-size:clamp(34px,4.7vw,82px);font-weight:820;letter-spacing:-.05em;margin:15px 0 34px;color:#fcf3da;line-height:1.22;text-shadow:0 2px 28px #798aff30}
+.clubCover .clubInvite{max-width:474px;padding:23px 23px 18px;background:linear-gradient(115deg,#1e2d4db5,#091322bc);border:1px solid #a3c4f23b;box-shadow:inset 0 1px 0 #fff1,0 16px 65px #01020a55;border-radius:20px;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+.clubCover footer{font-size:12px;line-height:1.8;color:#efe2c9ab;letter-spacing:.16em}
+.clubCover .gold{color:#261909;background:linear-gradient(135deg,#fff3cf,#d9ad67);border:0;box-shadow:0 0 18px #ffc36712}
+.clubCover .clubNote{border-top:1px solid #fff2;margin-top:15px;padding-top:12px}
+@media(max-width:1220px){.arenaUtilities .clubBtn span{display:none}.arenaUtilities .clubBtn{width:37px;height:37px;justify-content:center;padding:0}}
+@media(max-width:980px){.rail .clubBtn{width:auto;margin:0;justify-content:center;min-height:36px;white-space:nowrap}}
+@media(max-width:740px){
+ .clubCover{align-content:start;min-height:max(100svh,700px);padding:19px 19px max(17px,env(safe-area-inset-bottom));grid-template-rows:auto 1fr auto}
+ .clubCover header a{padding:8px 13px;font-size:13px}
+ .clubCover .brand .logo{width:48px}
+ .clubCover .brand strong{font-size:16px}
+ .clubCover section{align-self:end;padding:0 0 20px;justify-self:center;width:min(100%,470px)}
+ .clubCover h1{margin:8px 0 16px;font-size:clamp(31px,8.6vw,46px)}
+ .clubCover .clubInvite{padding:16px;border-radius:14px}
+ .clubCover footer{font-size:11px;letter-spacing:.03em;text-align:center}
+ .coverArt{height:70%;bottom:auto}
+ .coverArt:after{background:linear-gradient(0deg,#040818 0,#04081895 25%,transparent 50%,transparent 81%,#040818a3 100%)}
+ .clubInvite .cloudInput input{font-size:16px;padding:10px}
+ .clubInvite .cloudInput button{padding-inline:12px;font-size:14px}
+ .clubInvite small,.clubConnected p,.clubPermission p,.clubNote{font-size:12px}
+ .clubPermission .btn{min-height:41px}
+ .clubWarning{font-size:13px}
+ .clubPermission>div+div{margin-left:auto}
+ .clubDialog{width:min(calc(100vw - 22px),510px)}
+}
+@media print{.clubBtn,.clubInvite,.clubWarning,.clubDialog{display:none!important}}
+
+#clubSigner{display:grid;gap:7px;margin:16px 0 18px}
+#clubSigner label{font-size:14px}#clubSigner small{color:var(--muted);line-height:1.55;font-size:12px}
+#clubSigner .cloudInput{margin:0}
+.recordSource{display:block;font-size:11px;line-height:1.45;font-weight:430;white-space:normal;overflow-wrap:anywhere;color:#a8bac8;max-width:178px;letter-spacing:0;word-break:break-word;margin-top:3px}
+.logIndex:has(.recordSource){white-space:normal;min-width:0}
+@media(max-width:980px){.rail .clubBtn span{display:none}.rail .clubBtn{width:39px;height:39px;flex-shrink:0;padding:0}.railFoot{align-items:center;gap:4px}.railTop{gap:10px}.rail .seasonButton{min-width:0}}
+@media(max-width:720px){.rail .brand strong,.rail .brand>span{display:none}.rail .railFoot .railLink{display:flex;font-size:0;padding:0;min-height:39px;width:36px;gap:0;align-items:center;justify-content:center}.rail .railFoot .railLink .ico{display:block;width:18px;height:18px}.rail .railFoot .railLink.fresh{display:none}.rail .seasonButton b{max-width:min(23vw,106px)}.recordSource{font-size:11px;max-width:115px}.rail{grid-template-columns:minmax(0,1fr) auto;gap:5px;padding-inline:11px}}
+@media(max-width:376px){.rail .seasonButton{padding:5px 7px}.rail .seasonButton b{max-width:57px}.rail .railFoot{gap:0}.rail .railFoot .railLink{width:33px}.rail .brand .logo{width:38px}.rail .railTop{gap:6px}.rail .clubBtn{width:33px;height:35px}}
+
+.clubArchive,.copyPreview{display:grid;gap:13px}
+.clubArchive strong{font-size:19px;overflow-wrap:anywhere}
+.clubArchive :is(span,small){line-height:1.65;overflow-wrap:anywhere}
+.clubArchive small{font-size:13px;opacity:.82}
+.clubArchive hr{margin:6px 0;border:0;border-top:1px solid currentColor;opacity:.15}
+.clubArchive input{margin-top:6px;padding:11px;min-width:0;width:100%;font-size:15px}
+.clubArchive label{min-width:0;font-size:14px}
+.clubArchive .btn{min-height:46px;white-space:normal}
+.copyPreview[hidden]{display:none}
+.copyPreview span{border-left:3px solid #78947b;padding-left:11px;font-weight:550}

@@ -1,0 +1,48 @@
+name: Verify Windows x64 candidate v1.0.0
+"on":
+  workflow_dispatch:
+    inputs:
+      sha256:
+        description: "Expected SHA-256 of SGS-Guandan-Windows-x64.exe (recommended)"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - name: Read only the verifier from this workflow revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: Windows/test-windows.ps1
+          sparse-checkout-cone-mode: false
+      - name: Download the single candidate asset
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_PROMPT_DISABLED: "1"
+          GH_NO_UPDATE_NOTIFIER: "1"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release download v1.0.0 --repo "$env:GITHUB_REPOSITORY" --pattern 'SGS-Guandan-Windows-x64.exe' --dir "$env:RUNNER_TEMP"
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate download failed' }
+      - name: Verify hash, native runtime, assets, permissions and scoring
+        shell: pwsh
+        env:
+          EXPECTED_SHA256: ${{ inputs.sha256 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $argsForTest = @{ Exe = (Join-Path $env:RUNNER_TEMP 'SGS-Guandan-Windows-x64.exe') }
+          if ($env:EXPECTED_SHA256) {
+            $argsForTest.Sha256 = $env:EXPECTED_SHA256
+          } else {
+            Write-Warning 'No expected digest supplied. This run verifies behavior only.'
+          }
+          & ./Windows/test-windows.ps1 @argsForTest

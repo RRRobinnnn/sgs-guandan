@@ -1,0 +1,77 @@
+/* Live projection and read-only hand replay */
+.bigScreen.theatreView,.bigScreen.castRoom{
+  color:#f8f2e5;padding:max(41px,4.7vh) 3.6vw 2.7vh;gap:2.3vh;
+  background:radial-gradient(ellipse at 92% -8%,#472b1c85,transparent 56%),linear-gradient(103deg,#132827,#090e12 71%)
+}
+.theatreView header,.castRoom header,.theatreView footer,.castRoom footer{padding-block:0 1.7vh}
+.theatreView footer,.castRoom footer{padding-block:1.6vh 0}
+.theatreView .switcher .on,.castRoom .switcher .on{background:#e7be7d20;color:#ffe1a4;box-shadow:inset 0 0 0 1px #e2ba7052}
+.theatreView .showGrid{grid-template-columns:30% minmax(0,1fr);gap:3.7vw}
+.theatreView .showIntro{position:relative;isolation:isolate;align-content:end;min-height:min(64vh,48vw);gap:0}
+.theatreCover{position:absolute;inset:-14% -26% 10%;width:152%;height:106%;z-index:-1;object-fit:cover;object-position:48% 56%;mask-image:linear-gradient(90deg,#000 72%,transparent 96%),linear-gradient(0deg,transparent,#000 33%,#000 78%,transparent 100%);mask-composite:intersect}
+.theatreView .introText{gap:.8vh;padding-bottom:2vh;text-shadow:0 1px 12px #000}
+.theatreView .introText h1{font-size:clamp(28px,3.15vw,78px);font-weight:680;color:#ffe2a5}
+.theatreView .showTerm{font-size:clamp(14px,1.3vw,27px);max-width:100%;color:#eadfc8;text-shadow:0 2px 8px #000,0 1px 3px #000}
+.theatreView .showTable{position:relative}
+.theatreView .showLine{min-height:clamp(45px,7.24vh,119px);padding:.7vh 1.2vw;border-top-color:#e6d5ad24}
+.theatreView .showLine:not(.matchScore){grid-template-columns:8% minmax(0,1.6fr) 11% minmax(0,1.2fr) minmax(0,.74fr)}
+.theatreView .showLine b{line-height:1.3;max-height:2.6em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.theatreView .showLine.hdr{min-height:clamp(38px,5.3vh,75px);border:none;color:#c5c6b9}
+.theatreView .showLine.champion{border-color:#f8d09a55}
+.showLine.matchScore small{display:block;font-size:.55em;opacity:.78}
+.theatreView .castLink.btn{width:100%;display:grid;border-radius:0;background:transparent;white-space:normal;min-width:0;border:none;border-top:1px solid #e8d8bc2c;justify-content:normal}
+.theatreView .castLink:hover,.theatreView .castLink:focus-visible{background:#ffe1ad0d;box-shadow:inset 3px 0 #ebcb91}
+.castRoom.bigScreen{min-height:100dvh;gap:1.7vh;grid-template-rows:auto minmax(354px,1fr) auto}
+.castRoom .castTable{
+  position:relative;overflow:hidden;isolation:isolate;display:grid;align-items:center;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  padding:clamp(16px,3vh,42px) 2.1vw;border-radius:clamp(14px,1.7vw,38px);border:1px solid #e5bf7966;
+  background:#090f10;box-shadow:0 10px 26px #0005,inset 0 0 0 3px #0003
+}
+.castTable .stageSet img,.castTable .stageSet video{object-position:center 49%}
+.castTable .stageLenses{
+ background:radial-gradient(ellipse 23% 43% at 17% 50%,#021513fc,#021317a8 39%,transparent 100%),radial-gradient(ellipse 23% 43% at 83% 50%,#190502fc,#1b0806a8 39%,transparent 100%),linear-gradient(180deg,#020611db,transparent 21%,transparent 65%,#000711c9 100%);
+ box-shadow:inset 0 0 64px #0007}
+.castLabel,.castSign,.castSide div,.onAir,.castRoom .castTools,.castRail,.castStop>span{display:flex;align-items:center;gap:1vw}
+.castLabel{font-size:clamp(14px,1.24vw,32px);color:#e2dac6;letter-spacing:.035em;line-height:1.5;gap:1.5vw}
+.castLabel b{font:630 clamp(19px,1.9vw,49px)/1.15 var(--digits);color:#ffdc9b}
+.onAir{margin-left:auto;background:#03090db0;box-shadow:inset 0 0 0 1px #68e8b059;padding:7px 16px;border-radius:8px;gap:10px;color:#8affcb}
+.onAir.paused{color:#ffe1aa;box-shadow:inset 0 0 0 1px #e5ba6a69}
+.onAir i{border-radius:50%;background:currentColor;width:.52em;height:.52em;box-shadow:0 0 13px currentColor}
+.castSides{display:grid;grid-template-columns:31% 31%;justify-content:space-between;margin-block:2vh}
+.castSide{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1.4vh;color:#fcfffd;text-shadow:0 3px 11px #000b;font-variant-numeric:tabular-nums}
+.castSide div{font-size:clamp(22px,3.1vw,76px);max-width:100%;overflow-wrap:anywhere;line-height:1.27;text-align:center}
+.castSide b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.castSide .seat{font-size:.55em;width:1.5em;height:1.5em;flex:none}
+.castSide strong{font:700 clamp(104px,min(14vw,24vh),357px)/.96 var(--digits);letter-spacing:-.046em;max-width:100%}
+.castSide.a strong{color:#ecfff5;text-shadow:0 4px 20px #26a28973,0 5px 12px #000}
+.castSide.b strong{color:#fff7e8;text-shadow:0 4px 20px #b1332566,0 5px 12px #000}
+.castSide small{font-size:clamp(16px,1.6vw,42px);font-weight:600;color:var(--mint)}
+.castSide.b small{color:var(--rose)}
+.castSign{margin:auto;max-width:100%;justify-content:center;background:#030a0b9e;backdrop-filter:blur(12px);border:1px solid #f6db9f40;border-radius:11px;padding:1.18vh 2.2vw;font-size:clamp(14px,1.24vw,30px);flex-wrap:wrap}
+.castSign b{font-size:1.32em;color:#ffda92}
+.castRoom footer{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1.8vw}
+.castRoom .castTools{gap:8px;max-width:34vw;flex-wrap:wrap}
+.castTools .btn{font-size:clamp(14px,1vw,20px);padding:8px 13px;height:clamp(40px,4.65vh,69px);min-height:0}
+.castRail{position:relative;min-width:0;overflow-x:auto;overscroll-behavior:contain;padding:3px 1px;gap:10px;scrollbar-width:thin}
+.castStop.btn{flex:1;display:grid;justify-content:stretch;gap:2px;min-width:clamp(128px,12vw,260px);min-height:0;text-align:left;border:1px solid #eeeeff21;border-radius:10px;padding:.72vh 1.15vw;color:#d0d8d6;background:#0f151886;font-weight:500}
+.castStop.btn:hover{border-color:#ffffff76}
+.castStop.current.a{background:#17544875;border-color:#72ddb8a3}.castStop.current.b{background:#743a2c75;border-color:#f8b18a99}
+.castStop span,.castStop small{font-size:clamp(12px,1vw,24px);gap:5px;line-height:1.37}
+.castStop span{color:var(--mint)}.castStop.b span{color:var(--rose)}
+.castStop b{font:650 clamp(21px,1.85vw,51px)/1.2 var(--digits);color:#fff9eb}
+.castStop em{font-size:.93em;color:#ffdc91;font-style:normal;margin-left:auto}
+@media(max-height:735px){.castRoom.bigScreen{gap:10px;padding-block:38px 12px}.castRoom .castTools{max-width:28vw}.castTools .btn{padding-inline:9px}.castRoom header{padding-bottom:10px}.castRoom footer{padding-top:7px}}
+@media(max-width:980px){
+ .theatreView .showGrid{grid-template-columns:1fr;gap:15px}
+ .theatreView .showIntro{position:relative;min-height:0;display:flex;justify-content:center;align-items:center}
+ .theatreCover{position:static;width:150px;height:150px;mask-image:radial-gradient(ellipse closest-side,#000 69%,transparent 99%)}
+ .theatreView .introText{padding-bottom:0}.castSide strong{font-size:12vw}.castSide div{font-size:3.3vw}
+ .castRoom .stageLenses{background:linear-gradient(90deg,#0718169e,transparent 42% 57%,#290f0bad)}
+}
+@media(max-width:750px){
+ .castRoom footer{grid-template-columns:minmax(0,1fr)}.castRoom .castTools{max-width:none}
+ .castSides{grid-template-columns:42% 42%}.castSide div{font-size:clamp(17px,4vw,29px)}.castSide strong{font-size:16vw}
+ .castRoom .castTable{min-height:290px}.castSign{font-size:13px}.castLabel{font-size:12px}.castLabel b{font-size:15px}
+ .theatreView .castLink.btn{padding-inline:5px}.theatreView .showLine.matchScore{grid-template-columns:10% minmax(0,1fr) 21% minmax(0,1fr) 16%}
+}

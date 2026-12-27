@@ -1,0 +1,44 @@
+.lanBar{flex-wrap:wrap}
+.lanBar .roomSummary{font-variant-numeric:tabular-nums;color:var(--muted);margin-left:12px}
+.lanBar .btn+.btn{margin-left:4px}
+.lanBar .btn{min-height:39px}
+dialog.phoneRoom{max-width:min(92vw,824px)}
+.phoneRoom .dialogBody{padding-top:2px}
+.phoneRoom .joinStation{display:grid;grid-template-columns:minmax(208px,.72fr) minmax(0,1fr);gap:24px}
+.stationIndex{background:var(--well);border:1px solid var(--line);border-radius:14px;padding:15px;display:flex;flex-direction:column;min-width:0;gap:13px}
+.stationIndex>div:first-child,.stationRow>span:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stationIndex small,.stationIndex p,.scanHint{font-size:13px;color:var(--muted);line-height:1.65}
+.stationIndex p{margin-top:auto}
+.stationRows{display:flex;flex-direction:column;gap:8px;max-height:min(48vh,470px);overflow-y:auto;overscroll-behavior:contain}
+.stationRow.btn{padding:13px;display:grid;grid-template-columns:minmax(0,1fr);gap:5px;justify-items:stretch;min-height:0;flex:none;text-align:left;border-radius:11px;background:#ffffff05;border:1px solid var(--line);white-space:normal;font-size:15px;font-weight:550}
+.stationRow.btn.picked{background:linear-gradient(145deg,#674c283f,#66513b33);border-color:#d4ab6cbb;color:var(--gold)}
+.stationRow.btn:hover{border-color:#ecc27291}
+.stationRow small{font-family:var(--digits);font-variant-numeric:tabular-nums}
+.stationDuo{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-weight:500}
+.linkPulse{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:460;white-space:nowrap}
+.linkPulse i{display:inline-flex;width:7px;height:7px;background:currentColor;border-radius:50%}
+.linkPulse[data-level=recent]{color:var(--mint)}
+.linkPulse[data-level=recent] i{box-shadow:0 0 9px #5adbb792}
+.linkPulse[data-level=quiet]{color:#ffc184}
+.stationDetail{min-width:0}
+.stationDetail .inviteNames{color:var(--ink);background:#ffffff06;line-height:1.5;margin-bottom:12px}
+.stationDetail .scanHint{text-align:center;margin-top:9px}
+.stationDetail .qrFrame{margin:0;display:flex}
+.stationDetail .qr{display:block;width:min(256px,100%);border-radius:9px}
+.stationDetail .joinTools{flex-wrap:wrap;justify-content:center;gap:0 10px}
+.stationDetail .joinTools .btn{font-size:13px;padding-inline:4px;min-height:39px}
+.stationDetail details{font-size:13px;line-height:1.6;color:var(--muted)}
+.stationDetail summary{cursor:pointer;color:var(--ink);padding:7px 0}
+.stationDetail .inviteSim{margin-top:10px;padding-top:13px}
+.stationDetail .inviteSim .hint{margin-bottom:0}
+@media(max-height:790px) and (min-width:760px){
+ .phoneRoom .dialogHead{padding-block:14px}.stationDetail .qr{width:209px}.stationDetail .inviteSim{margin-top:4px;padding-top:9px}.phoneRoom .dialogBody{padding-bottom:17px}
+}
+@media(max-width:754px){
+ .phoneRoom .joinStation{grid-template-columns:minmax(0,1fr);gap:14px}
+ .stationIndex{gap:8px;padding:10px}
+ .stationRows{flex-direction:row;overflow-x:auto}
+ .stationRows .stationRow{width:187px;padding:9px}
+ .stationIndex p{font-size:12px}
+ .lanBar .roomSummary{margin-left:0}
+}
