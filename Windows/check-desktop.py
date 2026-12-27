@@ -53,6 +53,19 @@ def closed_dialog(parent):
         return popup
 
 
+def browser_title_visible():
+    # On the disposable desktop we only report a boolean for the SGS tab.
+    chrome = api("FindWindowExW", P, P, P, S, S)
+    item = None
+    while True:
+        item = chrome(None, item, "Chrome_WidgetWin_1", None)
+        if not item:
+            return False
+        text = c.create_unicode_buffer(160)
+        if visible(item) and title(item, text, 160) and caption in text.value:
+            return True
+
+
 def check_panel():
     main = wait_for(window, "first launch")
     wait_for(lambda: visible(main), "window visibility")
@@ -75,6 +88,14 @@ def check_panel():
         print("No system browser handler available in this VM.")
         post(warning, 0x111, 1, 0)
         time.sleep(.5)
+    else:
+        for _ in range(40):
+            if browser_title_visible():
+                print("The default browser shows the SGS page title.")
+                break
+            time.sleep(.15)
+        else:
+            print("No SGS browser title observed. No browser interaction claimed.")
     if not post(main, 0x111, 103, 0):
         raise RuntimeError("Exit action unavailable")
     confirm = wait_for(lambda: closed_dialog(main), "close confirmation")
@@ -86,8 +107,11 @@ def check_panel():
     print("Normal exit confirmed: no remaining SGS window, unchanged scorebook.")
 
 
-with tempfile.TemporaryDirectory(prefix="SGS 窗口 ") as tmp:
-    base = Path(tmp).resolve()
+def run_normal_launch():
+    global child, base
+    # The browser can remain open after the launcher exits. Its own temporary
+    # profile belongs to the disposable runner and must not be deleted while open.
+    base = Path(tempfile.mkdtemp(prefix="SGS 窗口 ", dir=os.environ["RUNNER_TEMP"])).resolve()
     variables = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "PATH", "USERPROFILE", "PROGRAMFILES", "PROGRAMFILES(X86)") if k in os.environ}
     for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP"):
         target = base if k == "LOCALAPPDATA" else base / k
@@ -102,3 +126,6 @@ with tempfile.TemporaryDirectory(prefix="SGS 窗口 ") as tmp:
             child.terminate()
             child.wait(timeout=10)
             time.sleep(1.5)
+
+
+run_normal_launch()
