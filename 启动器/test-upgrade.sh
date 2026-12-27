@@ -9,12 +9,14 @@ if [ "$#" = 1 ]; then
     /usr/bin/codesign --verify --strict --deep "$app"
     resources="$app/Contents/Resources"
     /usr/bin/python3 -I -B - "$app" "$here" <<'PY'
-import sys,plistlib
+import sys,plistlib,json
 from pathlib import Path
 root=Path(sys.argv[1])/'Contents'
 info=plistlib.loads((root/'Info.plist').read_bytes())
 assert info['CFBundleIdentifier']=='local.sgs.guandan.scoreboard.preview'
-assert (info['CFBundleShortVersionString'],info['CFBundleVersion'])==('1.0.0','5')
+release=json.loads((Path(sys.argv[2]).parent/'package.json').read_bytes())
+assert (info['CFBundleShortVersionString'],info['CFBundleVersion'])==(release['version'],str(release['macBuild']))
+assert (root/'Resources/public-key.txt').read_bytes()==(Path(sys.argv[2]).parent/'更新/public-key.txt').read_bytes()
 parts=Path(sys.argv[2]).parts
 markers=['/private/var/folders/', '/var/folders/']
 if parts[1]=='Users':

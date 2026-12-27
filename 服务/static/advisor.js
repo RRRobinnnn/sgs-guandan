@@ -172,6 +172,12 @@ function anonymize(question,facts){
       add(token.replace(/\s*(?:\([^()]+\)|【[^】]+】|\[[^\]]+\])\s*$/u,''),id);
     }
   });
+  for(const member of T.members||[]){
+    const token=normalize(member.name);
+    for(const part of [token,token.replace(/\s*(?:\([^()]+\)|【[^】]+】|\[[^\]]+\])\s*$/u,'')]){
+      if(!names.has(part.toLowerCase().replace(/\s+/gu,'')))add(part,'[社团成员]');
+    }
+  }
   const chars=Array.from(normalize(question).trim());
   let result='';
   for(let i=0;i<chars.length;){

@@ -314,6 +314,31 @@ try{
   }
   assert.equal(writes.length,before);
   assert.equal(checks.length,3);assert.equal(downloads.length,0);
+  begin('管理员登记未组队成员、确认搭档与观众隔离');
+  const {p:admin}=await seat('directory');
+  await login(admin,owner,'owner');
+  await action(admin,'nav','[data-to=teams]').click();
+  await action(admin,'editMembers').click();
+  const list=['North Star',...Array.from({length:25},(_,i)=>'合成员'+i)];
+  await form(admin,'members').locator('[name=player]').fill(list.join('\n'));
+  await form(admin,'members').locator('[name=teacher]').fill('合成老师');
+  await write(admin,'members',()=>submit(admin,'members'));
+  const names=admin.locator('.memberPick');
+  assert.equal(await names.count(),26);
+  for(const width of [375,1410]){
+    await admin.setViewportSize({width,height:840});
+    assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  }
+  await names.first().click();await names.nth(1).click();
+  assert.equal(await form(admin,'team').locator('[name=p1]').inputValue(),list[0]);
+  await modal(admin,'cancel').click();assert.equal(await names.count(),26);
+  await names.first().click();await names.nth(1).click();
+  await write(admin,'teams',()=>submit(admin,'team'));
+  assert.equal(await names.count(),24);
+  assert.deepEqual(games(),['A2','B3','A3','B2']);
+  await action(p,'nav','[data-to=teams]').click();
+  assert.equal(await p.locator('.memberBook').count(),0);
+  assert.ok(!(await p.locator('body').innerText()).includes('合成老师'));
   assert.deepEqual(errors,[]);
   console.log('通过，2 次学期变更、1 次等待中刷新、断网重登、输错码、3 次回执核对和权限降级，4 局无重记。');
 }catch(e){

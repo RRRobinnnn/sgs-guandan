@@ -1,4 +1,12 @@
 /* League administration */
+.memberBook{padding:clamp(15px,2vw,24px);margin-bottom:18px}
+.memberHead{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.memberBook small,.memberBook .hint{color:var(--muted);font-weight:400;font-size:13px;line-height:1.6}
+.memberBook p{margin:10px 0;line-height:1.65;overflow-wrap:anywhere}
+.memberGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:8px;margin:14px 0}
+.memberBook .memberPick{min-height:44px;white-space:normal;overflow-wrap:anywhere;background:var(--fog);color:var(--ink);border:1px solid var(--line);padding:9px}
+.memberBook .memberPick[aria-pressed=true]{background:#184e3c;color:#fff;border-color:#69bc9b;box-shadow:inset 0 0 0 1px #69bc9b}
+.memberEditor textarea{line-height:1.65;resize:vertical;max-height:34vh}
 .termTools,.minorActions,.rosterBar,.pairPreview,.binList>li{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .termTools{margin:12px 0 20px}.termManagement{margin-top:18px}
 .minorActions{padding-top:12px;border-top:1px solid var(--line);margin-top:18px}

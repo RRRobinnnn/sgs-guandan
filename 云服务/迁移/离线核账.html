@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src data:; style-src 'sha256-DEY/YTu0wI73ByS9+HooAngRbOjP0T0nL/XpBqOLwnI='; script-src 'sha256-1crdALmAdSvyEk62Fpz7n8acj8ythvW/OonYkurjGx4='"><meta name="theme-color" content="#111f1a"><title>SGS 掼蛋联赛 · 离线核账</title><style>*{box-sizing:border-box}body{margin:0;background:#101e1a;color:#f7f5e9;font:16px/1.66 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}button,input{font:inherit}main,header{max-width:1000px;margin:auto;padding:0 32px}header,.line{display:flex;align-items:center;justify-content:space-between;gap:16px}header{padding-block:24px;color:#b3c8bb;font-size:14px}header b{color:#e9efe7;font-size:18px;letter-spacing:.06em}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,5vw,53px);line-height:1.2;letter-spacing:-.04em;font-weight:630;margin-bottom:14px}p{max-width:750px;color:#b3c8bb}.kicker{color:#ebc284;font-size:13px;letter-spacing:.18em;font-weight:650;margin:24px 0 10px}.files{margin:34px 0 18px;display:grid;grid-template-columns:1fr 1fr;gap:16px}.files section{padding:23px;border:1px solid #385249;border-radius:16px;background:#172a23;display:flex;align-items:flex-start;flex-direction:column;gap:8px;min-width:0}.files section>div{color:#c5d2c6;font-size:15px;overflow-wrap:anywhere;flex:1 0 auto}.files b{font-size:18px}.files b i{color:#efc58b;font-style:normal;margin-right:10px}.files section .message{color:#f7c499}button{cursor:pointer;border:1px solid transparent;background:#e5ebd9;color:#142a22;border-radius:9px;padding:10px 16px;font-size:15px;font-weight:650;line-height:1.5;min-height:46px;margin-top:12px}button:hover{background:#fff}button:disabled{opacity:.52;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #ffc77c;outline-offset:4px}button#erase{background:none;border:1px solid #567667;color:#d6e6d7;margin:0;padding:7px 12px;white-space:nowrap}#erase:hover{background:#274939}label{display:flex;align-items:center;gap:6px;color:#d6e6d7;font-size:15px}input[type=checkbox]{width:18px;height:18px;accent-color:#c9dcc4}#empty,#results{margin:26px 0 16px;border-radius:16px;padding:28px;background:#f7f6ee;color:#213b30}#empty p,#results p,#matches{color:#54675b;font-size:15px}h2{font-size:21px;margin:0 0 8px}#name{overflow-wrap:anywhere}#count{font-size:clamp(18px,3.3vw,29px);font-weight:650;margin:6px 0}#matches{margin:10px 0 6px;padding-left:1.4em}#status{font-weight:670;font-size:17px;margin:18px 0 10px;background:#e4eade;color:#335a47;padding:14px;border-radius:9px}#status.warn{background:#f3dfca;color:#7a3812}table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:right;padding:11px 4px;border-bottom:1px solid #dcded5;white-space:nowrap}td:nth-child(2),th:nth-child(2){text-align:left;padding-left:18px;white-space:normal;overflow-wrap:anywhere}th{color:#657369;font-size:13px}th:first-child,td:first-child{text-align:left}td:last-child{font-weight:700}footer{padding:4px 0 50px;color:#9bb3a4;font-size:13px}ul:empty{display:none}@media(max-width:650px){main,header{padding-inline:16px}.files{grid-template-columns:1fr;margin:20px 0;gap:12px}.files section{padding:16px}.files button{width:100%;margin-top:5px}#empty,#results{padding:16px}header{padding-block:16px}.kicker{margin-top:14px}header b{font-size:15px}table{font-size:13px}td:nth-child(2),th:nth-child(2){padding-left:5px}label{font-size:14px}th,td{padding-inline:2px}.line{gap:8px}}@media print{body{background:white;color:#111}header,.kicker,h1,main>p,.files,.line,#empty,footer{display:none}#results{padding:0;background:white}tr{break-inside:avoid}}</style></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src data:; style-src 'sha256-DEY/YTu0wI73ByS9+HooAngRbOjP0T0nL/XpBqOLwnI='; script-src 'sha256-rp45T1ahv9cUHh7KLKIyM9bvov05AHravuZj+lhapFI='"><meta name="theme-color" content="#111f1a"><title>SGS 掼蛋联赛 · 离线核账</title><style>*{box-sizing:border-box}body{margin:0;background:#101e1a;color:#f7f5e9;font:16px/1.66 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}button,input{font:inherit}main,header{max-width:1000px;margin:auto;padding:0 32px}header,.line{display:flex;align-items:center;justify-content:space-between;gap:16px}header{padding-block:24px;color:#b3c8bb;font-size:14px}header b{color:#e9efe7;font-size:18px;letter-spacing:.06em}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,5vw,53px);line-height:1.2;letter-spacing:-.04em;font-weight:630;margin-bottom:14px}p{max-width:750px;color:#b3c8bb}.kicker{color:#ebc284;font-size:13px;letter-spacing:.18em;font-weight:650;margin:24px 0 10px}.files{margin:34px 0 18px;display:grid;grid-template-columns:1fr 1fr;gap:16px}.files section{padding:23px;border:1px solid #385249;border-radius:16px;background:#172a23;display:flex;align-items:flex-start;flex-direction:column;gap:8px;min-width:0}.files section>div{color:#c5d2c6;font-size:15px;overflow-wrap:anywhere;flex:1 0 auto}.files b{font-size:18px}.files b i{color:#efc58b;font-style:normal;margin-right:10px}.files section .message{color:#f7c499}button{cursor:pointer;border:1px solid transparent;background:#e5ebd9;color:#142a22;border-radius:9px;padding:10px 16px;font-size:15px;font-weight:650;line-height:1.5;min-height:46px;margin-top:12px}button:hover{background:#fff}button:disabled{opacity:.52;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #ffc77c;outline-offset:4px}button#erase{background:none;border:1px solid #567667;color:#d6e6d7;margin:0;padding:7px 12px;white-space:nowrap}#erase:hover{background:#274939}label{display:flex;align-items:center;gap:6px;color:#d6e6d7;font-size:15px}input[type=checkbox]{width:18px;height:18px;accent-color:#c9dcc4}#empty,#results{margin:26px 0 16px;border-radius:16px;padding:28px;background:#f7f6ee;color:#213b30}#empty p,#results p,#matches{color:#54675b;font-size:15px}h2{font-size:21px;margin:0 0 8px}#name{overflow-wrap:anywhere}#count{font-size:clamp(18px,3.3vw,29px);font-weight:650;margin:6px 0}#matches{margin:10px 0 6px;padding-left:1.4em}#status{font-weight:670;font-size:17px;margin:18px 0 10px;background:#e4eade;color:#335a47;padding:14px;border-radius:9px}#status.warn{background:#f3dfca;color:#7a3812}table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:right;padding:11px 4px;border-bottom:1px solid #dcded5;white-space:nowrap}td:nth-child(2),th:nth-child(2){text-align:left;padding-left:18px;white-space:normal;overflow-wrap:anywhere}th{color:#657369;font-size:13px}th:first-child,td:first-child{text-align:left}td:last-child{font-weight:700}footer{padding:4px 0 50px;color:#9bb3a4;font-size:13px}ul:empty{display:none}@media(max-width:650px){main,header{padding-inline:16px}.files{grid-template-columns:1fr;margin:20px 0;gap:12px}.files section{padding:16px}.files button{width:100%;margin-top:5px}#empty,#results{padding:16px}header{padding-block:16px}.kicker{margin-top:14px}header b{font-size:15px}table{font-size:13px}td:nth-child(2),th:nth-child(2){padding-left:5px}label{font-size:14px}th,td{padding-inline:2px}.line{gap:8px}}@media print{body{background:white;color:#111}header,.kicker,h1,main>p,.files,.line,#empty,footer{display:none}#results{padding:0;background:white}tr{break-inside:avoid}}</style></head>
 <body><header><b>SGS　掼蛋联赛</b><span>离线工具　/　1.0.0</span></header>
 <main><div class="kicker">学期积分册</div><h1>核对迁移前后的成绩</h1>
 <p>只选原备份就能查看学期榜。完成恢复后，再选新站导出的 JSON，逐局检查是否一致。文件只在当前页面读取，不上传、不写入联赛。</p>
@@ -42,6 +42,17 @@ function label(raw, limit) {
   return s;
 }
 const key = s => s.normalize('NFKC').toUpperCase().toLowerCase().replace(/\s+/gu,'');
+function memberList(rows) {
+  check(Array.isArray(rows)&&rows.length<=500,'每个学期最多登记 500 人。');
+  const names=new Set();
+  return rows.map(row=>{
+    check(object(row)&&Object.keys(row).length===2&&['player','teacher'].includes(row.role),'请核对成员身份。');
+    const name=label(row.name,16),id=key(name);
+    check(!names.has(id),'名单里有重名，请用不同昵称区分。');
+    names.add(id);
+    return {name,role:row.role};
+  });
+}
 
 function verifyRoster(teams) {
   const names = new Set(), people = new Set();
@@ -147,7 +158,7 @@ function snapshotTerm(raw,importing){
     check(teams.has(id),'备份含没有对应队伍的记录。');
     return teams.get(id);
   }
-  fields(raw,['id','name','first','demo','teams','desks'],['calendar']);
+  fields(raw,['id','name','first','demo','teams','desks'],['calendar','members']);
   check(raw.demo===false&&[4,5,6].includes(raw.first)&&Array.isArray(raw.teams)&&raw.teams.length<=500&&
     Array.isArray(raw.desks)&&raw.desks.length<=4000,'备份中的学期、规则或记录数无效。');
 
@@ -178,6 +189,7 @@ function snapshotTerm(raw,importing){
     return s?{signer:s}:{};
   }
   const t={id:identity(raw.id),name:portable(raw.name,32,'学期'),first:raw.first,demo:false,teams:[],desks:[]};
+  if(Object.hasOwn(raw,'members'))t.members=memberList(raw.members);
   for(const item of raw.teams){
     fields(item,['id','name','p1','p2','retired']);
     check(typeof item.retired==='boolean','队伍状态无效。');
@@ -285,6 +297,7 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function compare(a,b){
   const differences=[];
   if(a.term.first!==b.term.first)differences.push('头游分值');
+  if(!same(a.term.members||[],b.term.members||[]))differences.push('社团成员名单');
   if(!same(a.roster,b.roster))differences.push('队伍、搭档、顺序或停用状态');
   if(!same(a.plan,b.plan))differences.push('赛程或轮空队伍');
   if(a.normalized.length!==b.normalized.length)differences.push('桌次数量');
@@ -321,7 +334,9 @@ function render(){
   text('count','');text('formula','');text('name','');
   if(!a)return;
   text('name',show?a.term.name:'原学期');
-  text('count',a.term.teams.length+' 队　'+a.term.desks.length+' 桌次　'+a.n+' 局　'+nf.format(a.sum)+' 分');
+  const members=a.term.members||[],teachers=members.filter(x=>x.role==='teacher').length;
+  const people=members.length?members.length+' 名成员（含 '+teachers+' 名老师）　':'';
+  text('count',people+a.term.teams.length+' 队　'+a.term.desks.length+' 桌次　'+a.n+' 局　'+nf.format(a.sum)+' 分');
   text('formula','头游 '+a.term.first+' 分　·　'+a.n+' × '+(a.term.first+6)+' = '+nf.format(a.sum)+' 分　·　'+a.z+' 局作废　·　'+a.c+' 局有更正标记　·　'+a.open+' 桌未收桌');
   if(!b)text('status','原备份结构与计分校验通过。可继续选择恢复后导出的文件。');
   else{

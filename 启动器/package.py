@@ -1,5 +1,7 @@
 """Build a fresh, locally signed macOS application from the score service."""
+import json
 import os
+import re
 from pathlib import Path
 import plistlib
 import shutil
@@ -13,11 +15,15 @@ sys.path.insert(0, str(HERE))
 import runtime
 
 NAME = 'SGS 掼蛋积分板'
+RELEASE = json.loads((HERE.parent / 'package.json').read_bytes())
+if (not re.fullmatch(r'(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}', RELEASE['version'])
+        or type(RELEASE['macBuild']) is not int or RELEASE['macBuild'] <= 0):
+    raise RuntimeError('请核对 package.json 的发行版本和 Mac 构建号。')
 INFO = dict(
     CFBundleName=NAME, CFBundleDisplayName=NAME,
     CFBundleIdentifier='local.sgs.guandan.scoreboard.preview',
     CFBundleDevelopmentRegion='zh_CN', CFBundlePackageType='APPL',
-    CFBundleVersion='5', CFBundleShortVersionString='1.0.0',
+    CFBundleVersion=str(RELEASE['macBuild']), CFBundleShortVersionString=RELEASE['version'],
     CFBundleLocalizations=['zh-Hans'],
     CFBundleInfoDictionaryVersion='6.0',
     CFBundleExecutable='SGS', CFBundleIconFile='SGS.icns',
@@ -77,10 +83,16 @@ def build(source, output, work):
     tools.mkdir()
     (app / 'Contents/Info.plist').write_bytes(plistlib.dumps(INFO))
     copy_score(source, resources / 'score')
+    public_key = HERE.parent / '更新/public-key.txt'
+    if public_key.is_symlink() or not public_key.is_file():
+        raise RuntimeError('缺少更新验签公钥。')
+    shutil.copyfile(public_key, resources / 'public-key.txt')
     runtime.install(resources)
     runtime.check(resources)
     swift = ['/usr/bin/swiftc', '-swift-version', '5', '-module-cache-path', work / 'cache']
-    sources = [HERE / f for f in ('main.swift', 'Board.swift', 'LocalService.swift', 'AI.swift', 'CredentialStore.swift', 'Analysis.swift', 'ServiceCheck.swift')]
+    sources = [HERE / f for f in ('main.swift', 'Board.swift', 'LocalService.swift', 'AI.swift',
+        'CredentialStore.swift', 'Analysis.swift', 'ServiceCheck.swift', 'UpdateCore.swift',
+        'UpdateTransfer.swift', 'Updates.swift', 'InstallUpdate.swift')]
     slices = []
     for arch in ('arm64', 'x86_64'):
         slices.append(work / arch)

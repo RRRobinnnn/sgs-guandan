@@ -17,7 +17,8 @@ try {
     $pub = $signer.ExportParameters($false).Q
     $point = [byte[]](@(4) + $pub.X + $pub.Y)
     $asset = @{sha256=$sha;size=$source.Length}
-    $data = @{schema=1;product='sgs-guandan';version='1.1.0';notes='Windows test';windows=$asset;macos=$asset}
+    $version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../package.json') -Encoding UTF8 -Raw | ConvertFrom-Json).version
+    $data = @{schema=1;product='sgs-guandan';version=$version;notes='Windows test';windows=$asset;macos=$asset}
     $payload = [Text.Encoding]::UTF8.GetBytes(($data | ConvertTo-Json -Compress -Depth 4))
     $sig = $signer.SignData($payload, [Security.Cryptography.HashAlgorithmName]::SHA256,
                             [Security.Cryptography.DSASignatureFormat]::IeeeP1363FixedFieldConcatenation)

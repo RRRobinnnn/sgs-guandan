@@ -63,6 +63,12 @@ function session(t){
 }
 
 // Compute real client payloads, including the trial that changes the leader at 4, 5 and 6 points.
+test('directory aliases are masked without replacing paired codes',()=>{
+  const T={teams:[{name:'晨队',p1:'测试甲',p2:'测试乙'}],members:[{name:'测试甲'},{name:'测试丙（分组）'},{name:'试教师'},{name:'North Star'}]};
+  const result=runInNewContext(snippet+'\nanonymize(question,{})',{T,codeName:()=>'T01',
+    question:'测试甲与测试丙、测试丙（分组）、试教师、North Star'});
+  assert.equal(result,'T01与[社团成员]、[社团成员]、[社团成员]、[社团成员]');
+});
 function fixture(kind='overview',first=5,scope='term',empty=false){
   const T={first,teams:['北风','南山','东海'].map((name,i)=>({name,id:'private-id-'+i,p1:'甲'+i,p2:'乙'+i}))};
   T.desks=empty?[]:[['A4','A4','A4'],['B3']].map((results,i)=>({

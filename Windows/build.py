@@ -4,6 +4,7 @@ import ast
 import base64
 from hashlib import sha256
 import io
+import json
 from pathlib import Path
 import re
 import shutil
@@ -100,6 +101,10 @@ def public_static(source):
 
 
 def app_files():
+    version = json.loads(application_bytes(HERE.parent / "package.json"))["version"]
+    if not re.fullmatch(r"(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}",version):
+        raise SystemExit("请核对 package.json 发行版本。")
+    yield "sgs-version.txt", version.encode("ascii")
     key = application_bytes(HERE.parent / "更新" / "public-key.txt").strip()
     raw = base64.b64decode(key, validate=True)
     if len(raw) != 65 or raw[0] != 4 or base64.b64encode(raw) != key:

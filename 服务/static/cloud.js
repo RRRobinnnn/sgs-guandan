@@ -368,7 +368,7 @@ let copySession=null;
 function backupCounts(term){
  if(!Array.isArray(term?.desks)||!Array.isArray(term.teams)||typeof term.name!=='string'||![4,5,6].includes(term.first))throw Error();
  const n=term.desks.reduce((sum,m)=>sum+m.games.filter(g=>g&&!g.void).length,0);
- return term.teams.length+' 队 · '+term.desks.length+' 桌 · '+n+' 局 · '+n*(term.first+6)+' 分';
+ return (term.members?.length?term.members.length+' 名成员 · ':'')+term.teams.length+' 队 · '+term.desks.length+' 桌 · '+n+' 局 · '+n*(term.first+6)+' 分';
 }
 function showClubFiles(){
  if(!cloudAdmin())return;

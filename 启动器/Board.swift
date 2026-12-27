@@ -156,6 +156,21 @@ final class Board: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
                                 in: nil, in: .page, completionHandler: nil)
     }
 
+    // Return a status only. The update code never receives scorebook or login data.
+    func scorebookReady(_ completion: @escaping (Bool) -> Void) {
+        guard !closed, isPage(web.url), !web.isLoading else { return completion(false) }
+        web.evaluateJavaScript("Boolean(window.sgsScorebookReady?.())") { result, _ in
+            completion(result as? Bool ?? false)
+        }
+    }
+
+    func updateStatus(_ completion: @escaping (String) -> Void) {
+        guard !closed, isPage(web.url), !web.isLoading else { return completion("loading") }
+        web.evaluateJavaScript("window.sgsUpdateStatus?.()") { result, _ in
+            completion(result as? String ?? "loading")
+        }
+    }
+
     func windowWillClose(_ notification: Notification) {
         closed = true
         web.configuration.userContentController.removeScriptMessageHandler(forName: "sgs", contentWorld: .page)

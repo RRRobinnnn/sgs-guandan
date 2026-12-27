@@ -359,7 +359,7 @@ function historyPage(){
 function teamsPage(){
   const rows=stats(T.desks);
   const ts=T.teams.slice().sort((a,b)=>Number(a.retired)-Number(b.retired));
-  return rosterIntro(ts)+'<section class="surface rosterList"><div class="sectionHead"><h2>参赛名单 <span class="nudge">'+ts.filter(x=>!x.retired).length+' 队在用</span></h2>'+btn('bulk',icon('clipboard-list',16)+'批量建队','outline')+'</div>'+
+  return memberPanel()+rosterIntro(ts)+'<section class="surface rosterList"><div class="sectionHead"><h2>参赛名单 <span class="nudge">'+ts.filter(x=>!x.retired).length+' 队在用</span></h2>'+btn('bulk',icon('clipboard-list',16)+'批量建队','outline')+'</div>'+
     rosterToolbar(ts)+(ts.length?'<div class="people">'+ts.map(t=>{
       const r=rows.find(s=>s.team.id===t.id);
       return '<div data-team="'+t.id+'" class="personRow'+(t.retired?' retired':'')+'">'+btn('teamView',clubMark(t)+'<span><b>'+esc(t.name)+'</b><small>'+roster(t)+'</small></span>','nameLink',{id:t.id})+

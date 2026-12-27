@@ -25,8 +25,9 @@ case "$1" in
     *) /bin/bash "$here/build.sh" "$1" "$app";;
 esac
 /usr/bin/codesign --verify --strict --deep "$app"
-test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = 1.0.0
-test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")" = 5
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$(/usr/bin/plutil -extract version raw "$here/../package.json")"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")" = "$(/usr/bin/plutil -extract macBuild raw "$here/../package.json")"
+cmp "$here/../更新/public-key.txt" "$app/Contents/Resources/public-key.txt"
 test -x "$app/Contents/Resources/runtime/bin/python3"
 ln -s /Applications "$stage/Applications"
 /usr/bin/hdiutil create -format UDZO -fs HFS+ -volname 'SGS 掼蛋积分板' \

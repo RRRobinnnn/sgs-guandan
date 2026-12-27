@@ -85,7 +85,8 @@ def check_panel(client):
         print("PASS installed Windows EXE checked the public feed itself and accepted the pinned signature")
         assert post(main, 0x111, 104, 0)
         response = wait_for(lambda: closed_dialog(main), "Check for updates response")
-        assert find_child(response, None, "Static", "当前版本 1.1.0，没有更新的正式版。")
+        version = json.loads((Path(__file__).resolve().parent.parent / "package.json").read_bytes())["version"]
+        assert find_child(response, None, "Static", f"当前版本 {version}，没有更新的正式版。")
         assert post(response, 0x111, 1, 0)
         print("PASS manual check in Windows control window")
     book = base / "SGSGuandan" / "MVP" / "scorebook-v1.json"

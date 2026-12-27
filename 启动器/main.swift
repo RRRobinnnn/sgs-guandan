@@ -12,6 +12,8 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var desktop: Board?
     private var phones = [String: Board]()
     private var exiting = false
+    @MainActor private lazy var updates = DesktopUpdates(host: self)
+    var updateWindow: NSWindow? { exiting ? nil : desktop?.window }
 
     func applicationDidFinishLaunching(_ note: Notification) {
         NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -19,7 +21,23 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         desktop = Board(launcher: self, secret: nil)
         desktop?.show()
         NSApp.activate(ignoringOtherApps: true)
+        updates.start()
     }
+
+    func scorebookReady(_ complete: @escaping (Bool) -> Void) {
+        guard !exiting, let board = desktop else { return complete(false) }
+        board.scorebookReady(complete)
+    }
+
+    func inspectUpdateSession(_ complete: @escaping (String) -> Void) {
+        guard !exiting, let board = desktop else { return complete("loading") }
+        board.updateStatus { [weak self] state in
+            guard let self, !self.exiting else { return complete("loading") }
+            complete(self.phones.isEmpty || state == "loading" ? state : "phones")
+        }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) { updates.offerWhenIdle() }
 
     func openPhone(_ key: String) {
         if phones[key] == nil { phones[key] = Board(launcher: self, secret: key) }
@@ -41,14 +59,16 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if updates.installing { return .terminateCancel }
         if !exiting {
             exiting = true
+            updates.stop()
             service.stop { sender.reply(toApplicationShouldTerminate: true) }
         }
         return .terminateLater
     }
 
-    private func makeMenu() {
+    @MainActor private func makeMenu() {
         let bar = NSMenu()
         func section(_ name: String) -> NSMenu {
             let heading = NSMenuItem()
@@ -64,6 +84,8 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         let app = section(productName)
         app.addItem(withTitle: "关于" + productName, action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        updates.addMenuItems(to: app)
+        app.addItem(.separator())
         command(app, "API 设置…", ",", "apiSettings")
         app.addItem(withTitle: "显示数据文件夹", action: #selector(showFolder), keyEquivalent: "").target = self
         app.addItem(.separator())
@@ -122,6 +144,10 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard desktop?.window.isKeyWindow == true, let action = sender.representedObject as? String else { return }
         desktop?.command(action)
     }
+}
+
+if CommandLine.arguments.dropFirst().elementsEqual(["--sgs-install-update"]) {
+    exit(InstallUpdate.runHelper())
 }
 
 if CommandLine.arguments.dropFirst().elementsEqual(["--configure-sgs"]) {

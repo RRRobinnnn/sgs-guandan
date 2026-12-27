@@ -1,6 +1,7 @@
 {
   "name": "sgs-guandan",
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "macBuild": 7,
   "private": true,
   "description": "SGS 掼蛋积分板本地开发和测试工具",
   "engines": {

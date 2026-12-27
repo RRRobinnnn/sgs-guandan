@@ -88,6 +88,19 @@ async function run() {
     await different((t,g)=>g.void=true,'作废状态');
     await different((t,g)=>g.signer='记分甲','记分署名');
     await different(t=>t.first=6,'头游分值');
+    await different(t=>t.members=[{name:'待组队甲',role:'player'}],'社团成员名单');
+    const fresh=structuredClone(b);
+    fresh.term.desks=[];fresh.term.teams=[];
+    fresh.term.members=[{name:'指导教师甲',role:'teacher'},...Array.from({length:26},(_,i)=>({name:'待组队'+i,role:'player'}))];
+    await put(0,fresh);
+    await put(1,fresh);
+    assert((await get('#status')).includes('内容一致'));
+    assert((await get('#count')).includes('27 名成员（含 1 名老师）'));
+    assert(!(await get('body')).includes('指导教师甲'));
+    fresh.term.members[0].role='player';
+    await put(1,fresh);
+    assert((await get('#matches')).includes('社团成员名单'));
+    await put(0,a);
     await different(t=>t.teams[0].p1='测试甲','搭档');
     await different(t=>t.desks[0].version++,'版本');
     await different(t=>{

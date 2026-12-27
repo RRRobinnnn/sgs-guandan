@@ -62,6 +62,32 @@ let score = root.appendingPathComponent("score",isDirectory:true)
             if (try? await web.evaluateJavaScript("!!(window.SGSDevice==='desktop'&&T?.desks?.length)")) as? Bool == true {break}
             try await Task.sleep(nanoseconds:100_000_000)
         }
+        let isReady = await withCheckedContinuation { c in board.scorebookReady { c.resume(returning:$0) } }
+        let canUpdate = await withCheckedContinuation { c in board.updateStatus { c.resume(returning:$0) } }
+        try require(isReady && canUpdate=="ready")
+        try await step("rendered scorebook handshake and update blockers","""
+            if(!window.sgsScorebookReady()||window.sgsUpdateStatus()!=='ready')return false;
+            const old=T,lan=state.lan;
+            try {
+                T=null;clubSwitching=true;
+                if(window.sgsScorebookReady())return false;
+                T=old;clubSwitching=false;
+                state.lan='fixture';if(window.sgsUpdateStatus()!=='sharing')return false;
+                state.lan=null;
+                projecting=true;if(window.sgsUpdateStatus()!=='presenting')return false;
+                projecting=false;
+                busy=true;if(window.sgsUpdateStatus()!=='busy')return false;
+                busy=false;
+                cloudUnsent={};if(window.sgsUpdateStatus()!=='pending')return false;
+                cloudUnsent=null;
+                dialog.showModal();if(window.sgsUpdateStatus()!=='editing')return false;
+                dialog.close();
+                return window.sgsUpdateStatus()==='ready';
+            } finally {
+                T=old;state.lan=lan;busy=false;cloudUnsent=null;projecting=false;clubSwitching=false;
+                if(dialog.open)dialog.close();
+            }
+            """)
         try await step("isolated book, no owner, OpenAI first, DeepSeek option","""
             if(location.protocol!=='file:' || !T.demo || isClub() || (await api('native/club-available',{})).available) return false;
             await apiSettings();

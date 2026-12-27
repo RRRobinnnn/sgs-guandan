@@ -39,6 +39,32 @@ function session(t){
   const receipts=()=>sql.prepare('SELECT count(*) AS n FROM sgs_receipts').get().n;
   return {owner,env,sql,api,read,write,backup,restore,payload,terms,receipts};
 }
+test('unpaired directory is private, versioned and portable without creating teams or points',async t=>{
+  const s=session(t),b=await s.read(),id=b.term.id;
+  const edit=(await s.api('invites',{op:'issue',role:'editor'})).code;
+  const view=(await s.api('invites',{op:'issue',role:'viewer'})).code;
+  const members=[{name:'合成老师',role:'teacher'},{name:'North Star',role:'player'},{name:'试员乙',role:'player'}];
+  const data={op:'members',rev:b.rev,members};
+  for(const code of [edit,view])await s.write(id,data,403,code);
+  for(const extra of [{name:'north  star',role:'player'},{name:'多余',role:'other'},{name:'不应上传',role:'player',school:'X'}]){
+    await s.write(id,{...data,members:members.concat(extra)},400);
+  }
+  const saved=await s.write(id,data);
+  assert.deepEqual(saved.term.members,members);
+  assert.deepEqual(saved.term.teams,[]);assert.deepEqual(saved.standings,[]);
+  await s.write(id,data,409);
+  for(const code of [edit,view]){
+    const page=await s.api('read',undefined,200,code);
+    assert.ok(!Object.hasOwn(page.term,'members')&&!JSON.stringify(page).includes('North Star'));
+  }
+  const snap=await s.backup(id);
+  assert.deepEqual(snap.term.members,members);
+  const copy=await s.restore({req:uid(),rev:saved.rev,name:'副本',snapshot:snap});
+  assert.deepEqual(copy.term.members,members);
+  const paired=await s.write(id,{op:'teams',teams:[{p1:'North Star',p2:'试员乙'}]},200,edit);
+  assert.equal(paired.term.teams.length,1);assert.ok(!('members' in paired.term));
+  assert.deepEqual((await s.read()).term.members,members);
+});
 async function populated(t){
   const s=session(t),id=(await s.read()).term.id;
   const editor=(await s.api('invites',{op:'issue',role:'editor'})).code;
@@ -63,6 +89,15 @@ async function populated(t){
   const latest=await s.write(id,{op:'archiveDesk',desk:removed,version:0,rev:other.rev});
   return {...s,id,latest,removed,editor,viewer};
 }
+test('directory edits preserve scored hands, scheduled rounds and standings',async t=>{
+  const s=await populated(t),before=await s.read();
+  assert.ok(before.standings.length>0);
+  const members=[{name:'未组队甲',role:'player'},{name:'合成老师',role:'teacher'}];
+  const after=await s.write(s.id,{op:'members',members,rev:before.rev});
+  assert.deepEqual(after.standings,before.standings);
+  assert.deepEqual(after.term,{...before.term,members});
+  assert.deepEqual((await s.read()).term,after.term);
+});
 function normalized(term){
   const ids=term.teams.map(x=>x.id);
   return {

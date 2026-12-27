@@ -16,7 +16,9 @@ import time
 from urllib.parse import urlsplit
 import urllib.request
 
-VERSION = "1.1.0"
+_bundle_version = Path(__file__).with_name("sgs-version.txt")
+VERSION = (_bundle_version.read_text("ascii") if _bundle_version.is_file() else
+           json.loads((Path(__file__).resolve().parent.parent / "package.json").read_bytes())["version"])
 SOURCE = "https://github.com/RRRobinnnn/sgs-guandan/releases/"
 FEED = SOURCE + "latest/download/sgs-update.json"
 ASSET = "SGS-Guandan-Windows-x64.exe"

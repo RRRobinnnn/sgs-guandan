@@ -13,7 +13,7 @@ const played = m => m.games.filter(valid);
 const MAX_BODY = 128 * 1024;
 const EDITS_PER_MINUTE = 360;
 const editOps = new Set(['teams','open','quickPair','round','add','batch','edit','void','restore','close']);
-const ownerOps = new Set([...editOps, 'newTerm','select','renameTerm','rule','restartTerm','archiveTerm',
+const ownerOps = new Set([...editOps, 'members','newTerm','select','renameTerm','rule','restartTerm','archiveTerm',
   'rename','retire','replacePair','archiveTeam','archiveDesk','restoreItem','plan','reopen','move']);
 
 class Refusal extends Error {
@@ -134,6 +134,17 @@ function label(raw, limit) {
   return s;
 }
 const key = s => s.normalize('NFKC').toUpperCase().toLowerCase().replace(/\s+/gu,'');
+function memberList(rows) {
+  check(Array.isArray(rows)&&rows.length<=500,'每个学期最多登记 500 人。');
+  const names=new Set();
+  return rows.map(row=>{
+    check(object(row)&&Object.keys(row).length===2&&['player','teacher'].includes(row.role),'请核对成员身份。');
+    const name=label(row.name,16),id=key(name);
+    check(!names.has(id),'名单里有重名，请用不同昵称区分。');
+    names.add(id);
+    return {name,role:row.role};
+  });
+}
 function team(v, id = uid()) {
   check(object(v) && (v.name == null || typeof v.name==='string'), '队伍资料不完整。');
   const p1 = label(v.p1,16), p2 = label(v.p2,16);
@@ -278,6 +289,7 @@ function copyTerm(old,name,first,copy) {
   score(first,'A2');
   const result=fresh(name,first);
   if (copy) result.teams=old.teams.filter(available).map(t=>team(t));
+  if (copy && old.members) result.members=memberList(old.members);
   return result;
 }
 function removeRecord(t,kind,record,name) {
@@ -462,6 +474,9 @@ async function change(db,book,b,scope) {
     check(!ruleLocked(t),'本学期已经记过分，不能修改规则。另建学期可更换分值。',409);
     t.first=b.first;
     for (const m of t.desks) m.version++;
+  } else if (op==='members') {
+    current(rev,b);
+    t.members=memberList(b.members);
   } else if (op==='teams') {
     check(Array.isArray(b.teams)&&int(b.teams.length,1,100),'一次请添加 1 至 100 支队。');
     t.teams.push(...b.teams.map(x=>team(x)));
@@ -514,6 +529,7 @@ async function snapshot(db, scope, tid, after=null, req=null) {
 function view(book,scope) {
   if (book.unchanged) return book;
   const {_bin=[],_order,...term}=book.term;
+  if(scope!=='owner')delete term.members;
   const bin=scope==='owner' ? [...book.catalog.archived,..._bin]
     .map(({id,kind,name,when,games})=>({id,kind,name,when,games}))
     .reverse().sort((a,b)=>b.when.localeCompare(a.when)) : [];

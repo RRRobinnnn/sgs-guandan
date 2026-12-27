@@ -9,6 +9,38 @@ function meetingTag(m){
 }
 const caseLabel=m=>m.number+' 号桌'+meetingTag(m);
 const matchCount=t=>duosFor(t.id).reduce((n,d)=>n+active(d).length,0);
+function memberPanel(){
+  if(!cloudAdmin())return '';
+  const rows=T.members||[],paired=new Set(T.teams.filter(t=>!t.retired).flatMap(t=>[t.p1,t.p2]).map(normalizeName));
+  const players=rows.filter(x=>x.role==='player'),teachers=rows.filter(x=>x.role==='teacher');
+  const waiting=players.filter(x=>!paired.has(normalizeName(x.name)));
+  const hint=waiting.length>=2?'依次点选两位社员，再确认组队。':waiting.length?'还有一位社员待组队。':players.length?'所有社员均已组队。':'可以先登记姓名，定好搭档再建队。';
+  return '<section class="surface memberBook"><div class="memberHead"><h2>社团成员 <small>'+rows.length+' 人</small></h2>'+
+    btn('editMembers',rows.length?'编辑名单':'添加成员','outline')+'</div>'+
+    '<p>待组队 <b>'+waiting.length+'</b>　已组队 '+(players.length-waiting.length)+'　指导老师 '+(teachers.map(t=>esc(t.name)).join('、')||'未登记')+'</p>'+
+    '<div class="memberGrid">'+waiting.map(x=>btn('pickMember',esc(x.name),'memberPick',{index:rows.indexOf(x)},'aria-pressed="false"')).join('')+'</div>'+
+    '<p class="hint" aria-live="polite" id="pairHint">'+hint+'</p><small>名单仅管理员可见。组队后，两位队员的名字会显示给持码成员。</small></section>';
+}
+function pickMember(el){
+  if(!cloudAdmin())return;
+  const a=$('.memberPick[aria-pressed=true]'),hint=$('#pairHint');
+  if(a){
+    a.setAttribute('aria-pressed','false');
+    hint.textContent='依次点选两位社员，再确认组队。';
+    if(a!==el)editDuo('',false,{p1:T.members[a.dataset.index].name,p2:T.members[el.dataset.index].name,name:''});
+  }else{
+    el.setAttribute('aria-pressed','true');
+    hint.textContent='已选 '+el.textContent+'，点选搭档或再点一次取消。';
+  }
+}
+function editMembers(){
+  if(!cloudAdmin())return;
+  const list=role=>esc((T.members||[]).filter(m=>m.role===role).map(m=>m.name).join('\n'));
+  show('编辑社团成员',form('members','<p class="hint">每行一个姓名或昵称，可保留英文名中的空格。名单修改不会更改已建队伍和历史成绩。</p>'+
+    '<label>社员<textarea name="player" spellcheck="false" rows="9">'+list('player')+'</textarea></label>'+
+    '<label>指导老师<textarea name="teacher" spellcheck="false" rows="2">'+list('teacher')+'</textarea></label>',
+    '保存名单',{rev:state.rev}),'memberEditor');
+}
 function rosterToolbar(ts){
   if(!ts.length)return '';
   const retired=ts.filter(t=>t.retired).length;
@@ -123,6 +155,8 @@ function manageAction(action,d,el){
   if(mobile)return false;
   const id=d.id;
   switch(action){
+    case 'editMembers':editMembers();break;
+    case 'pickMember':pickMember(el);break;
     case 'swapMembers':{
       const f=el.closest('form'),a=f.elements.p1,b=f.elements.p2;
       [a.value,b.value]=[b.value,a.value];updateDuo(f);a.focus();break;
@@ -159,7 +193,13 @@ function manageAction(action,d,el){
 }
 function submitManage(mode,f,values){
   const d=f.dataset;
-  if(mode==='renameTerm')void write({op:mode,name:values.name,before:d.before},'学期名称已更新。');
+  if(mode==='members'){
+    if(!cloudAdmin())return true;
+    const members=['player','teacher'].flatMap(role=>values[role].split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(name=>({name,role})));
+    if(!members.length){explain('请至少保留一位成员。');return true;}
+    void write({op:mode,members,rev:Number(d.rev)},'已保存 '+members.length+' 名社团成员。');
+  }
+  else if(mode==='renameTerm')void write({op:mode,name:values.name,before:d.before},'学期名称已更新。');
   else if(mode==='restoreItem')void write({op:mode,item:d.item,rev:Number(d.rev),name:values.name},'已恢复学期。');
   else if(mode==='replacePair'){
     const {name,p1,p2}=values;

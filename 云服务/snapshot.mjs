@@ -38,7 +38,7 @@ function snapshotTerm(raw,importing){
     check(teams.has(id),'备份含没有对应队伍的记录。');
     return teams.get(id);
   }
-  fields(raw,['id','name','first','demo','teams','desks'],['calendar']);
+  fields(raw,['id','name','first','demo','teams','desks'],['calendar','members']);
   check(raw.demo===false&&[4,5,6].includes(raw.first)&&Array.isArray(raw.teams)&&raw.teams.length<=500&&
     Array.isArray(raw.desks)&&raw.desks.length<=4000,'备份中的学期、规则或记录数无效。');
 
@@ -69,6 +69,7 @@ function snapshotTerm(raw,importing){
     return s?{signer:s}:{};
   }
   const t={id:identity(raw.id),name:portable(raw.name,32,'学期'),first:raw.first,demo:false,teams:[],desks:[]};
+  if(Object.hasOwn(raw,'members'))t.members=memberList(raw.members);
   for(const item of raw.teams){
     fields(item,['id','name','p1','p2','retired']);
     check(typeof item.retired==='boolean','队伍状态无效。');
