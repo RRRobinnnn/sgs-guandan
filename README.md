@@ -45,6 +45,10 @@ Mac 使用本地签名，未获 Apple 公证。Windows 未作 Authenticode 签�
 
 ## 运行和迁移
 
+将[离线核账页](云服务/迁移/离线核账.html)用 GitHub 文件页的 Download raw file 下载到电脑，再用浏览器本地打开。选择原备份即可重算学期榜，选择恢复后导出的第二份文件可[逐局核对迁移结果](云服务/学期备份.md)。不需要安装应用或连接公网。
+
+跨网测试分别用这台开发用 Mac 和另一网络的 Windows 托管主机跑了[网页端](https://github.com/RRRobinnnn/sgs-guandan/actions/runs/52062354277)与[桌面端](https://github.com/RRRobinnnn/sgs-guandan/actions/runs/52065360905)。同桌同局只保留一份提交，断线后回执丢失按原编号重试。手机宽度通过浏览器模拟。Mac 桌面互测用发行版页面、隔离的原生 WebKit 窗口和模拟前台可见性。Windows 从公开发行页下载 EXE 后启动。
+
 公开站点由 ChatGPT Sites 托管，联赛读写由 Worker 和持久 D1 数据库处理。页面按版本定期查询更新。运营者电脑关机后，在线成员仍可通过服务地址使用。代码回滚不会回滚数据库。按 [Sites 官方说明](https://help.openai.com/en/articles/20001339-creating-and-using-chatgpt-sites)，托管免费至 2027 年 1 月 31 日，此后价格待定。发布与编辑使用 ChatGPT 用量。建议长期联赛提前迁移。
 
 社团自有 Cloudflare 账户可参考 [Workers 定价](https://developers.cloudflare.com/workers/platform/pricing/)、[D1 定价](https://developers.cloudflare.com/d1/platform/pricing/) 和 [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)。当前免费额度每天 10 万次 Worker 请求、D1 读 500 万行和写 10 万行，D1 免费总存储 5 GB。Workers 付费计划每月至少 US$5，超量另算。上述额度对应自行开设的账户。参见[实际演练脚本与切换步骤](云服务/迁移/README.md)。
