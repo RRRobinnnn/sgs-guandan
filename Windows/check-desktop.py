@@ -1,0 +1,104 @@
+"""Run the release normally on a disposable GitHub Windows VM. Never handles a login URL."""
+import ctypes as c
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+if sys.platform != "win32" or os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+    raise SystemExit("Use a disposable GitHub-hosted Windows test runner.")
+exe = Path(sys.argv[1]).resolve(strict=True)
+if Path(os.environ["RUNNER_TEMP"]).resolve() not in exe.parents:
+    raise SystemExit("Expected a verified executable from the current runner.")
+ui = c.WinDLL("user32", use_last_error=True)
+P, D, S, I = c.c_void_p, c.c_uint, c.c_wchar_p, c.c_int
+
+
+def api(name, restype, *args):
+    call = getattr(ui, name)
+    call.restype = restype
+    call.argtypes = args
+    return call
+
+
+find = api("FindWindowW", P, S, S)
+visible = api("IsWindowVisible", I, P)
+control = api("GetDlgItem", P, P, I)
+owner = api("GetWindow", P, P, D)
+title = api("GetWindowTextW", I, P, S, I)
+post = api("PostMessageW", I, P, D, c.c_size_t, c.c_ssize_t)
+caption = "SGS 掼蛋积分板"
+window = lambda: find("SGS.Guandan.Windows.Panel", caption)
+if window():
+    raise SystemExit("SGS already running. Aborting without interacting with it.")
+
+
+def wait_for(predicate, description):
+    for _ in range(240):
+        match = predicate()
+        if match:
+            return match
+        if child.poll() is not None:
+            raise RuntimeError(f"Application closed during {description} with {child.returncode}")
+        time.sleep(.1)
+    raise TimeoutError(description)
+
+
+def closed_dialog(parent):
+    popup = find("#32770", caption)
+    if popup and owner(popup, 4) == parent and visible(popup):
+        return popup
+
+
+def check_panel():
+    main = wait_for(window, "first launch")
+    wait_for(lambda: visible(main), "window visibility")
+    for i, text in enumerate(["打开积分板", "数据文件夹", "退出积分板"], start=101):
+        button = control(main, i)
+        buffer = c.create_unicode_buffer(48)
+        if not button or not visible(button) or not title(button, buffer, 48) or buffer.value != text:
+            raise RuntimeError(f"Missing visible control {i}")
+    book = base / "SGSGuandan" / "MVP" / "scorebook-v1.json"
+    data = json.loads(book.read_bytes())
+    term = data["terms"][0]
+    if data["selected"] != term["id"] or not term["demo"] or len(term["teams"]) != 4 or term["first"] != 5:
+        raise RuntimeError("Unexpected fresh experience book")
+    old = book.read_bytes()
+    print("Normal startup: visible panel, three labelled controls, four demonstration pairs, first place 5.")
+    # Only dismiss a no-browser warning owned by our test panel. No browser result is inferred.
+    time.sleep(2)
+    warning = closed_dialog(main)
+    if warning and control(warning, 1):
+        print("No system browser handler available in this VM.")
+        post(warning, 0x111, 1, 0)
+        time.sleep(.5)
+    if not post(main, 0x111, 103, 0):
+        raise RuntimeError("Exit action unavailable")
+    confirm = wait_for(lambda: closed_dialog(main), "close confirmation")
+    if not control(confirm, 6) or not post(confirm, 0x111, 6, 0):
+        raise RuntimeError("Exit confirmation unavailable")
+    code = child.wait(timeout=20)
+    if code != 0 or window() or book.read_bytes() != old:
+        raise RuntimeError(f"Exit failed or modified the book ({code})")
+    print("Normal exit confirmed: no remaining SGS window, unchanged scorebook.")
+
+
+with tempfile.TemporaryDirectory(prefix="SGS 窗口 ") as tmp:
+    base = Path(tmp).resolve()
+    variables = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "PATH", "USERPROFILE", "PROGRAMFILES", "PROGRAMFILES(X86)") if k in os.environ}
+    for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP"):
+        target = base if k == "LOCALAPPDATA" else base / k
+        target.mkdir(exist_ok=True)
+        variables[k] = str(target)
+    # Do not give a spawned browser any workflow authentication variables.
+    child = subprocess.Popen([exe], cwd=base, env=variables)
+    try:
+        check_panel()
+    finally:
+        if child.poll() is None:
+            child.terminate()
+            child.wait(timeout=10)
+            time.sleep(1.5)

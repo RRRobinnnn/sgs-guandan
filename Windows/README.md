@@ -32,7 +32,9 @@ python3 -I -B Windows/build.py --smoke SGS-Guandan-Windows-x64.exe
 
 ## 验证
 
-`--smoke` 在构建机器的隔离文件夹启动回环服务，核对联网脚本、连接地址、33 张 WebP、镜头数据、四支虚构队伍、双桌权限、四局得分、重试去重、冲突拒绝、Excel 内容、重启持久化和旧令牌失效。Mac 上此步骤使用本机 Python，另行检查成品 PE 的架构、图标、清单和全部内嵌字节。
+构建时会检查成品 PE 的 x64 架构、入口点、函数展开记录、节区对齐、系统 DLL 导入、图标和程序清单。打包器还会读回启动器的文件表，对照每个 UTF-16 文件名、偏移量、长度、内嵌内容及运行组件架构。运行包放在只读数据节，图标和程序清单放在资源节。
+
+`--smoke` 在构建机器的隔离文件夹启动回环服务，核对联网脚本、连接地址、33 张 WebP、镜头数据、四支虚构队伍、双桌权限、四局得分、重试去重、冲突拒绝、Excel 内容、重启持久化和旧令牌失效。Mac 上此步骤使用本机 Python。最终验收还要在 Windows 上启动成品 EXE。
 
 Windows 上使用 PowerShell 实测成品。可选 `-Sha256` 参数接收期望的 64 位哈希值。
 
@@ -40,14 +42,14 @@ Windows 上使用 PowerShell 实测成品。可选 `-Sha256` 参数接收期望�
 & './Windows/test-windows.ps1' -Exe './SGS-Guandan-Windows-x64.exe'
 ```
 
-脚本在含中文和空格的临时目录里启动 `EXE --self-test`。自测使用独立的环境变量和系统目录搜索路径，创建并销毁隐藏的 Win32 控制窗，不打开浏览器，不读取已有积分册，不访问公网。验证脚本核对本次测试回执、内置 Python 版本及比分，最后检查临时目录为空。退出码 10 至 14 表示启动参数、资源、临时目录、写入文件或启动进程失败。默认浏览器自动打开、同一 Wi-Fi 下真实手机扫码、线上服务和关闭窗口后的停服还需单独验收。
+脚本在含中文和空格的临时目录里启动 `EXE --self-test`。自测使用独立的环境变量和系统目录搜索路径，创建并销毁隐藏的 Win32 控制窗，不打开浏览器，不读取已有积分册，不访问公网。验证脚本核对本次测试回执、内置 Python 版本及比分，最后检查临时目录为空。退出码 10 至 14 分别表示启动参数、资源、临时目录、写入文件或启动进程失败。退出码 15 表示内置 Python 子进程返回 `0xc000007b`。默认浏览器自动打开、同一 Wi-Fi 下真实手机扫码、线上服务和关闭窗口后的停服还需单独验收。
 
 ## 手动验证候选版
 
-仓库根目录即本项目的「开发」目录。将 `v1.0.0` 的候选资产命名为 `SGS-Guandan-Windows-x64.exe`。在 GitHub Actions 手动运行 `Verify Windows x64 candidate v1.0.0`，推荐填写来自构建机的 64 位 SHA-256。未填写时只验证可运行性。也可从已获授权的仓库目录执行以下命令，先将摘要变量设为构建时记录的值。
+将 `v1.0.0-r2` 的候选文件命名为 `SGS-Guandan-Windows-x64.exe`。在 GitHub Actions 手动运行 `Verify Windows x64 candidate v1.0.0-r2`，填写来自构建机的 64 位 SHA-256。也可以从仓库根目录通过 GitHub CLI 启动。
 
 ```sh
 gh workflow run windows-candidate.yml -f sha256="$EXPECTED_SHA256"
 ```
 
-该工作流只在手动触发时启动 Windows x64 运行器，只读获取校验脚本和指定的候选 EXE，不构建、不上传、不发布。当前验证入口为 [windows-candidate.yml](../.github/workflows/windows-candidate.yml)。
+该工作流在手动触发时启动 Windows x64 运行器，只读获取校验脚本和指定的候选 EXE。通过自测后，在临时目录启动正常程序，检查可见控制窗、三个按钮、体验学期和正常退出。测试不读取浏览器地址，无法确认默认浏览器的交互。当前验证入口为 [windows-candidate.yml](../.github/workflows/windows-candidate.yml)。
