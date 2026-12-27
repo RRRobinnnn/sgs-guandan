@@ -25,7 +25,7 @@ URL = "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip"
 SHA256 = "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
 IMPORTS = {
     "kernel32": "GetTempPathW CreateDirectoryW RemoveDirectoryW CreateFileW WriteFile DeleteFileW "
-                "CloseHandle FindResourceW LoadResource LockResource SizeofResource GetCommandLineW "
+                "CloseHandle GetCommandLineW "
                 "CreateProcessW WaitForSingleObject GetExitCodeProcess ExitProcess",
     "user32": "MessageBoxW",
     "shell32": "CommandLineToArgvW",
@@ -157,7 +157,12 @@ def stage(folder, files):
     with (folder / "bundle.res").open("wb") as out:
         out.write(resource(0, 0, b""))
         out.writelines(icons())
-        out.write(resource(10, 101, payload))
+    # Keep the loader's manifest and icon directory small. The bundle is normal
+    # mapped read-only data, without an executable bit or a file overlay.
+    (folder / "bundle.bin").write_bytes(payload)
+    (folder / "bundle.s").write_text(
+        '.section .sgs,"dr"\n.globl payload\npayload:\n.incbin "bundle.bin"\n'
+        '.globl payloadEnd\npayloadEnd:\n', encoding="ascii")
     return payload
 
 
@@ -172,14 +177,17 @@ def build(folder, clang, lld):
         libs.append(name + ".lib")
     shutil.copyfile(HERE / "launcher.c", folder / "launcher.c")
     run(clang, "--target=x86_64-pc-windows-msvc", "-std=c11", "-ffreestanding", "-fno-builtin",
-        "-fno-stack-protector", "-Wall", "-Wextra", "-Werror", "-Os", "-c", "launcher.c", "-o", "launcher.obj")
-    run(lld, "/machine:x64", "/entry:entry", "/subsystem:windows,10.0", "/nodefaultlib",
+        "-fno-stack-protector", "-funwind-tables", "-Wall", "-Wextra", "-Werror",
+        "-Os", "-c", "launcher.c", "-o", "launcher.obj")
+    run(clang, "--target=x86_64-pc-windows-msvc", "-c", "bundle.s", "-o", "bundle.obj")
+    run(lld, "/machine:x64", "/entry:entry", "/subsystem:windows,6.0", "/nodefaultlib",
         "/dynamicbase", "/nxcompat", "/timestamp:0", "/manifest:embed", "/out:SGS.exe",
-        "launcher.obj", "bundle.res", *libs)
+        "launcher.obj", "bundle.obj", "bundle.res", *libs)
     return (folder / "SGS.exe").read_bytes()
 
 
-def check_pe(raw, payload):
+def check_pe(raw, payload, files):
+    """Read the linked x64 image, including the exact table consumed by launcher.c."""
     def dword(i):
         return struct.unpack_from("<I", raw, i)[0]
     def word(i):
@@ -190,24 +198,101 @@ def check_pe(raw, payload):
             or word(opt) != 0x20b or word(opt + 68) != 2):
         raise SystemExit("未能生成 Windows x64 GUI 应用。")
     sections = opt + word(pe + 20)
-    def offset(rva):
-        for pos in range(sections, sections + 40 * word(pe + 6), 40):
-            delta = rva - dword(pos + 12)
-            if 0 <= delta < dword(pos + 16):
-                return dword(pos + 20) + delta
+    image_base = struct.unpack_from("<Q", raw, opt + 24)[0]
+    image_align, file_align = dword(opt + 32), dword(opt + 36)
+    if (image_align != 4096 or file_align != 512 or dword(opt + 108) != 16
+            or word(opt + 70) & 0x140 != 0x140):
+        raise SystemExit("PE 对齐或装载标志错误。")
+    table = {}
+    physical_end, mapped_end = dword(opt + 60), image_align
+    for pos in range(sections, sections + 40 * word(pe + 6), 40):
+        name, vsize, rva, size, begin = struct.unpack_from("<8sIIII", raw, pos)
+        name = name.rstrip(b"\0")
+        flags = dword(pos + 36)
+        if (name in table or rva != mapped_end or not vsize or size % file_align or
+                (size and (begin != physical_end or begin + size > len(raw))) or
+                flags & 0xa0000000 == 0xa0000000):
+            raise SystemExit("PE 节区重叠、越界或权限异常。")
+        table[name] = (rva, vsize, begin, size, flags)
+        physical_end += size
+        mapped_end = rva + (max(size, vsize) + image_align - 1) // image_align * image_align
+    if mapped_end != dword(opt + 56) or physical_end != len(raw):
+        raise SystemExit("PE 文件或装载镜像长度异常。")
+
+    def offset(rva, length=1):
+        for va, vsize, begin, size, _ in table.values():
+            delta = rva - va
+            if 0 <= delta and delta + length <= min(vsize, size):
+                return begin + delta
         raise SystemExit("PE 节区损坏。")
+    if not {b".text", b".rdata", b".pdata", b".sgs", b".rsrc", b".reloc"} <= table.keys():
+        raise SystemExit("PE 缺少启动、展开、运行文件或资源节。")
+    entry = dword(opt + 16)
+    start, length, _, _, flags = table[b".text"]
+    if not start <= entry < start + length or not flags & 0x20000000:
+        raise SystemExit("PE 入口点错误。")
+    unwind, length = dword(opt + 136), dword(opt + 140)
+    if not length or length % 12 or unwind != table[b".pdata"][0]:
+        raise SystemExit("x64 函数展开目录错误。")
+    funcs = struct.iter_unpack("<III", raw[offset(unwind, length):offset(unwind) + length])
+    if not any(first <= entry < last and raw[offset(info)] & 7 in (1, 2) for first, last, info in funcs):
+        raise SystemExit("入口点缺少 x64 展开记录。")
+
+    imports = {}
+    pos = offset(dword(opt + 120))
+    while any(raw[pos:pos + 20]):
+        lookup, _, _, dll, iat = struct.unpack_from("<IIIII", raw, pos)
+        name = raw[offset(dll):offset(dll)+64].split(b"\0")[0].decode("ascii").lower()
+        functions = set()
+        while True:
+            addr, = struct.unpack_from("<Q", raw, offset(lookup, 8))
+            if addr != struct.unpack_from("<Q", raw, offset(iat, 8))[0] or addr > 0xffffffff:
+                raise SystemExit("导入地址表不一致。")
+            if not addr:
+                break
+            address = offset(addr + 2)
+            functions.add(raw[address:address+128].split(b"\0")[0].decode("ascii"))
+            lookup += 8
+            iat += 8
+        imports[name] = functions
+        pos += 20
+    if imports != {dll + ".dll": set(names.split()) for dll, names in IMPORTS.items()}:
+        raise SystemExit("启动器 DLL 依赖与构建清单不符。")
     base = offset(dword(opt + 128))
     def items(directory):
         n = word(directory + 12) + word(directory + 14)
         return {dword(i): base + (dword(i + 4) & 0x7fffffff)
                 for i in range(directory + 16, directory + 16 + n * 8, 8)}
     root = items(base)
-    if not {3, 10, 14, 24}.issubset(root):
-        raise SystemExit("PE 图标、清单或运行资源缺失。")
-    entry = items(items(root[10])[101])[0x409]
-    begin, size = offset(dword(entry)), dword(entry + 4)
-    if raw[begin:begin + size] != payload:
+    if set(root) != {3, 14, 24} or dword(opt + 132) > 1024 * 1024:
+        raise SystemExit("PE 图标或程序清单异常。")
+    _, length, begin, _, flags = table[b".sgs"]
+    if flags != 0x40000040 or length != len(payload) or raw[begin:begin + length] != payload:
         raise SystemExit("嵌入资源与构建输入不符。")
+    # Match each compiled pointer, UTF-16 filename, offset and byte count against
+    # its original file. Checking only the concatenated bytes misses table errors.
+    _, length, start, _, _ = table[b".rdata"]
+    marker = struct.pack("<II", 0, len(next(iter(files.values()))))
+    cursor = raw.find(marker, start + 8, start + length) - 8
+    if cursor < start or cursor + len(files) * 16 > start + length:
+        raise SystemExit("未找到运行文件目录。")
+    total = 0
+    for name, data in files.items():
+        pointer, index, size = struct.unpack_from("<QII", raw, cursor)
+        encoded = (name.replace("/", "\\") + "\0").encode("utf-16le")
+        loc = offset(pointer - image_base, len(encoded))
+        if (raw[loc:loc + len(encoded)] != encoded or index != total or size != len(data)
+                or raw[begin + index:begin + index + size] != data):
+            raise SystemExit(f"运行文件目录与内容不符：{name}")
+        if name.endswith((".exe", ".dll", ".pyd")):
+            p, = struct.unpack_from("<I", data, 60)
+            if (data[:2] != b"MZ" or data[p:p+6] != b"PE\0\0\x64\x86"
+                    or data[p+24:p+26] != b"\x0b\x02"):
+                raise SystemExit(f"运行组件不是 x64 PE32+：{name}")
+        total += size
+        cursor += 16
+    if total != len(payload):
+        raise SystemExit("文件目录未覆盖全部数据。")
 
 
 def main():
@@ -228,7 +313,8 @@ def main():
         folder = Path(name)
         payload = stage(folder, files)
         raw = build(folder, clang, lld)
-        check_pe(raw, payload)
+        check_pe(raw, payload, files)
+        print(f"Windows x64 image, imports, unwind info and {len(files)} embedded files verified.")
         if args.smoke:
             app = folder / "runtime"
             (app / "static").mkdir(parents=True)

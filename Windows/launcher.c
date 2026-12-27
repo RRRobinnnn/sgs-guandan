@@ -27,10 +27,6 @@ API Handle CreateFileW(Text, DWORD, DWORD, void *, DWORD, DWORD, Handle);
 API BOOL WriteFile(Handle, const void *, DWORD, DWORD *, void *);
 API BOOL DeleteFileW(Text);
 API BOOL CloseHandle(Handle);
-API Handle FindResourceW(Handle, Text, Text);
-API Handle LoadResource(Handle, Handle);
-API void *LockResource(Handle);
-API DWORD SizeofResource(Handle, Handle);
 API WCHAR *GetCommandLineW(void);
 API BOOL CreateProcessW(Text, WCHAR *, void *, void *, BOOL, DWORD, void *, Text, Startup *, Process *);
 API DWORD WaitForSingleObject(Handle, DWORD);
@@ -43,9 +39,8 @@ API int StringFromGUID2(const void *, WCHAR *, int);
 
 #include "entries.h"
 
-static WCHAR root[CAPACITY], path[CAPACITY];
-static WCHAR run[] = L"pythonw.exe -I -B dashboard.py";
-static WCHAR test[] = L"pythonw.exe -I -B dashboard.py --self-test";
+extern const unsigned char payload[], payloadEnd[];
+static WCHAR root[CAPACITY], path[CAPACITY], command[CAPACITY];
 static Startup startup;
 static Process process;
 static DWORD prefix;
@@ -63,10 +58,7 @@ static void setPath(Text name) {
 }
 
 static DWORD launch(BOOL selftest) {
-    Handle res = FindResourceW(0, (Text)101, (Text)10);
-    if (!res || SizeofResource(0, res) != payloadBytes) return 11;
-    const unsigned char *payload = LockResource(LoadResource(0, res));
-    if (!payload) return 11;
+    if ((unsigned long long)payloadEnd - (unsigned long long)payload != payloadBytes) return 11;
 
     DWORD guid[4];
     prefix = GetTempPathW(CAPACITY, root);
@@ -93,14 +85,22 @@ static DWORD launch(BOOL selftest) {
         CloseHandle(h);
         if (!ok || n != file->size) goto cleanup;
     }
-    setPath(L"pythonw.exe");
+    setPath(L"python.exe");
+    Text flags = selftest ? L"\" -I -B dashboard.py --self-test" : L"\" -I -B dashboard.py";
+    DWORD pos=0;
+    command[pos++]=L'"';
+    for (DWORD i=0; path[i]; ++i) command[pos++]=path[i];
+    while (*flags) command[pos++]=*flags++;
+    command[pos]=0;
     startup.cb = sizeof(startup);
     result = 14;
-    if (CreateProcessW(path, selftest ? test : run, 0, 0, 0, 0, 0, root, &startup, &process)) {
+    /* Invoke the identical interpreter for both modes, with no console window. */
+    if (CreateProcessW(path, command, 0, 0, 0, 0x08000000, 0, root, &startup, &process)) {
         CloseHandle(process.thread);
         if (WaitForSingleObject(process.process, 0xffffffff) == 0)
             GetExitCodeProcess(process.process, &result);
         CloseHandle(process.process);
+        if (result == 0xc000007b) result = 15; /* child loader, not the outer EXE */
     }
 cleanup:
     while (created) {
