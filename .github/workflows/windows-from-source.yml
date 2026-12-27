@@ -1,0 +1,28 @@
+name: Verify Windows from source
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test pinned embedded interpreter, then link and run x64 program
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:PATH = "C:\Program Files\LLVM\bin;" + $env:PATH
+          $exe = Join-Path $env:RUNNER_TEMP 'SGS Guandan x64.exe'
+          clang --version
+          lld-link --version
+          python --version
+          python -I -B -u -X utf8 ./Windows/build.py --smoke $exe
+          if ($LASTEXITCODE -ne 0) { throw 'The isolated interpreter or build failed' }
+          & ./Windows/test-windows.ps1 -Exe $exe
+          if ($LASTEXITCODE -ne 0) { throw 'The standalone executable failed' }
