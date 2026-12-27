@@ -103,6 +103,8 @@ async function run(){
  const serverClock=await p.evaluate(()=>Date.parse(T.desks[0].games[1].time));
  releaseAt=serverClock+21000;
  check(releaseAt-Date.now()>2200&&releaseAt-Date.now()<41000,'clock skew or join delay');
+ // Wait outside the request so the synchronization barrier cannot consume the UI's network timeout.
+ await delay(Math.max(0,releaseAt-Date.now()-2400));
  phase='same table synchronized race';
  const status=await submit(first?'A3':'B3',[200,409]);
  await count(3);
