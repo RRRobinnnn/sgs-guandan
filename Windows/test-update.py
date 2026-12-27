@@ -101,8 +101,10 @@ def stop_panel(child):
             if control(popup, 6):
                 assert post(popup, 0x111, 6, 0)
                 break
-            if control(popup, 1):
-                post(popup, 0x111, 1, 0)
+            for action in (1, 2):
+                if control(popup, action):
+                    post(popup, 0x111, action, control(popup, action))
+                    break
         time.sleep(.1)
     assert child.wait(timeout=15) == 0
 

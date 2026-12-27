@@ -78,6 +78,15 @@ def dialog_ready(parent, *ids):
             return popup
 
 
+def notice_action(popup):
+    # MB_OK can present its one dismiss button as IDCANCEL (2) on Server 2022.
+    items = list(buttons(popup))
+    if len(items) == 1:
+        num, shown, active = items[0]
+        if num in (1, 2) and shown and active:
+            return num
+
+
 def dismiss(parent, popup, button):
     assert post(popup, 0x111, button, control(popup, button))
     wait_for(lambda: not closed_dialog(parent) and enabled(parent), "return to control window")
@@ -114,9 +123,8 @@ def check_panel(client):
         response = wait_for(lambda: closed_dialog(main), "Check for updates response")
         version = json.loads((Path(__file__).resolve().parent.parent / "package.json").read_bytes())["version"]
         wait_for(lambda: find_child(response, None, "Static", f"当前版本 {version}，没有更新的正式版。"), "release message")
-        print("Update response buttons", list(buttons(response)), flush=True)
-        wait_for(lambda: dialog_ready(main, 1), "enabled OK button")
-        dismiss(main, response, 1)
+        action = wait_for(lambda: notice_action(response), "single update notice button")
+        dismiss(main, response, action)
         print("PASS manual check in Windows control window")
     book = base / "SGSGuandan" / "MVP" / "scorebook-v1.json"
     data = json.loads(book.read_bytes())
@@ -127,10 +135,9 @@ def check_panel(client):
     # Only dismiss a no-browser warning owned by our test panel. No browser result is inferred.
     time.sleep(2)
     warning = closed_dialog(main)
-    if warning and control(warning, 1):
+    if warning and find_child(warning, None, "Static", "请设置默认浏览器后点“打开积分板”。"):
         print("No system browser handler available in this VM.")
-        post(warning, 0x111, 1, 0)
-        time.sleep(.5)
+        dismiss(main, warning, wait_for(lambda: notice_action(warning), "no-browser notice button"))
     elif client is None:
         for _ in range(40):
             if browser_title_visible():
@@ -146,9 +153,11 @@ def check_panel(client):
         if not any([g["result"] for g in d["games"]] == ["A2", "B3"] for d in term["desks"]):
             raise RuntimeError("Scores were not saved by the Windows app.")
     old = book.read_bytes()
+
     def request_exit():
         assert enabled(main) and post(main, 0x111, 103, control(main, 103))
         return wait_for(lambda: dialog_ready(main, 6, 7), "visible Yes and No on exit confirmation")
+
     dismiss(main, request_exit(), 7)
     assert window() == main and book.read_bytes() == old
     print("PASS exit cancelled, control panel active and scorebook unchanged")
