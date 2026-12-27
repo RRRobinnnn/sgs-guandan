@@ -49,6 +49,7 @@ jobs:
         shell: pwsh
         env:
           EXPECTED_SHA256: ${{ inputs.sha256 }}
+          SGS_VERIFY_RELEASE_FEED: "1"
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:EXPECTED_SHA256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'Supply the candidate digest' }

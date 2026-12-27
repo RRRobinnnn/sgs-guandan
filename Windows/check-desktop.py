@@ -79,6 +79,15 @@ def check_panel(client):
         buffer = c.create_unicode_buffer(48)
         if not button or not visible(button) or not title(button, buffer, 48) or buffer.value != text:
             raise RuntimeError(f"Missing visible control {i}")
+    if os.environ.get("SGS_VERIFY_RELEASE_FEED") == "1":
+        find_child = api("FindWindowExW", P, P, P, S, S)
+        wait_for(lambda: find_child(main, None, "Static", "当前无需更新"), "embedded HTTPS and signed feed")
+        print("PASS installed Windows EXE checked the public feed itself and accepted the pinned signature")
+        assert post(main, 0x111, 104, 0)
+        response = wait_for(lambda: closed_dialog(main), "Check for updates response")
+        assert find_child(response, None, "Static", "当前版本 1.1.0，没有更新的正式版。")
+        assert post(response, 0x111, 1, 0)
+        print("PASS manual check in Windows control window")
     book = base / "SGSGuandan" / "MVP" / "scorebook-v1.json"
     data = json.loads(book.read_bytes())
     term = data["terms"][0]

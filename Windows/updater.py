@@ -164,8 +164,13 @@ def current_image():
         require(path.is_absolute() and path.suffix.lower() == ".exe" and
                 not str(path).startswith("\\\\") and api(kernel, "GetDriveTypeW", U, S)(path.anchor) == 3,
                 "请把积分板复制到可写的本机磁盘再更新。")
-        require(path.resolve(strict=True) == path, "请直接打开本机磁盘中的积分板。")
-        return path
+        # QueryFullProcessImageName can return the short spelling of an NTFS path.
+        expand = api(kernel, "GetLongPathNameW", U, S, S, U)
+        n = expand(str(path), buf, 32768)
+        require(0 < n < 32768, "无法确认当前积分板的实际位置。")
+        resolved = path.resolve(strict=True)
+        require(resolved == Path(buf.value), "请直接打开本机磁盘中的积分板。")
+        return resolved
     finally:
         close(h)
 

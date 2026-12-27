@@ -171,6 +171,10 @@ def run(serving, exclusive, in_use):
     challenge = os.environ.get("SGS_SMOKE_CHALLENGE") if os.name == "nt" else None
     if challenge:
         assert re.fullmatch("[a-f0-9]{32}", challenge)
+        # Exercise path discovery and locking in the embedded runtime under the actual parent.
+        with updater.locked(updater.current_image()) as binary:
+            assert binary.read(2) == b"MZ"
+        assert len(updater.decode(updater.KEY.read_text("ascii").strip())) == 65
         report = dict(challenge=challenge, version=updater.VERSION, python=sys.version.split()[0],
                       static=len(server.FILES), webp=33, games=4, points=[22, 18])
         with (Path(tempfile.gettempdir()) / "sgs-smoke.json").open("x", encoding="ascii") as stream:
