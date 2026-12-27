@@ -1,0 +1,43 @@
+name: Independent live league seat
+run-name: "SGS trial ${{ inputs.trial_id }}"
+"on":
+  workflow_dispatch:
+    inputs:
+      trial_id:
+        description: "10 hex digits identifying an isolated trial, never an invitation"
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  live:
+    if: github.ref == 'refs/heads/main' && github.repository == 'RRRobinnnn/sgs-guandan'
+    timeout-minutes: 7
+    runs-on: windows-2022
+    steps:
+      - name: Check out only the fixture
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: 测试/network-seat.mjs
+          sparse-checkout-cone-mode: false
+      - name: Verify and unpack Playwright Core (no lifecycle scripts)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = Join-Path $env:RUNNER_TEMP 'league-check'
+          New-Item -Type Directory -Path $dir | Out-Null
+          $bundle = Join-Path $dir 'core.tgz'
+          Invoke-WebRequest 'https://registry.npmjs.org/playwright-core/-/playwright-core-1.62.1.tgz' -OutFile $bundle
+          $digest = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes($bundle)))
+          if ($digest -cne "wPYSwEBJY9GHraISXqyqtx0na0LpO3XEX7jNDhntbex7tzUS7kLnZsOlFruFJB4Hi/rhDMjXGqHewDZ68nYZVw==") { throw "Package digest mismatch" }
+          tar -xzf $bundle -C $dir
+          if ($LASTEXITCODE) { throw "Cannot unpack Playwright" }
+          "SGS_PLAYWRIGHT=$dir\package" >> $env:GITHUB_ENV
+      - name: Join with an ephemeral scoring invitation in Edge
+        shell: pwsh
+        env:
+          SGS_TRIAL_ID: ${{ inputs.trial_id }}
+          SGS_TRIAL_EDITOR: ${{ secrets.SGS_TRIAL_EDITOR }}
+        run: |
+          node '测试/network-seat.mjs' reply
