@@ -2,7 +2,8 @@
 // The Worker and UI run against synthetic fixtures. No environment secrets or external services.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,createHash} from 'node:crypto';
+import {sealOpenAI} from '../云服务/迁移/seal-openai.mjs';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {isolated} from '../联机引擎/test-db.mjs';
@@ -22,7 +23,7 @@ const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(s
 const origin='https://league.invalid';
 const models={openai:'gpt-6.2-sol',deepseek:'deepseek-flash'};
 const endpoints={openai:'https://api.openai.com/v1/responses',deepseek:'https://api.deepseek.com/chat/completions'};
-const mock=(text='T01 得分。')=>Response.json({status:'completed',output:[
+const mock=(text='T01 得分。',model=models.openai)=>Response.json({model,status:'completed',output:[
   {type:'reasoning',content:[{type:'output_text',text:'ignore'}]},
   {type:'message',content:[{type:'output_text',text},{type:'other',text:'ignore'}]}
 ]});
@@ -111,7 +112,8 @@ test('eight real UI analysis tasks, all rule values, both providers, day scope a
   for(const sample of samples)for(const provider of Object.keys(models)){
     s.sql.exec('UPDATE sgs_advisor_usage SET minute_bucket=minute_bucket-1');
     const result=await s.analyze(sample,provider),open=provider==='openai';
-    assert.deepEqual(result,{provider,model:models[provider],text:open?'T01 得分。':'T02 得分。'});
+    assert.deepEqual(result,{provider,model:models[provider],text:open?'T01 得分。':'T02 得分。',
+      ...(open?{servedModel:models.openai}:{})});
     const {url,options}=s.calls.at(-1),wire=JSON.parse(options.body);
     assert.equal(url,endpoints[provider]);
     assert.equal(options.redirect,'error');
@@ -137,6 +139,46 @@ test('eight real UI analysis tasks, all rule values, both providers, day scope a
   }
   assert.equal(s.calls.length,52);
   assert.equal(s.usage().day_count,52);
+});
+
+test('site secret is owner-bound, works without a local API key and fails closed on rekey or damaged input',async t=>{
+  const s=session(t),owner='SGS-OWNER-'+randomBytes(32).toString('hex');
+  delete s.env.OPENAI_API_KEY;
+  s.env.SGS_OWNER_HASH=createHash('sha256').update(owner).digest('hex');
+  const sealed=sealOpenAI(s.keys.openai,owner);
+  assert.notEqual(sealed,sealOpenAI(s.keys.openai,owner));
+  assert.throws(()=>sealOpenAI(s.keys.openai,'short'));
+  s.env.SGS_OPENAI_SEALED=sealed;
+  const status=()=>s.call('ai/status',undefined,200,owner);
+  assert.deepEqual(await status(),{provider:'openai',available:{openai:true,deepseek:true},models});
+  const model=models.openai+'-2026-12-01';
+  s.respond(()=>Response.json({model,status:'completed',usage:{input_tokens:513,output_tokens:93,internal:'PRIVATE_MARKER'},
+    output:[{type:'message',content:[{type:'output_text',text:'复盘完成。'}]}]}));
+  const run=status=>s.call('ai/analyze',{provider:'openai',analysis:fixture()},status,owner);
+  assert.deepEqual(await run(200),{model:models.openai,provider:'openai',servedModel:model,inputTokens:513,
+    outputTokens:93,text:'复盘完成。'});
+  assert.ok(s.calls[0].options.headers.Authorization==='Bearer '+s.keys.openai);
+  for(const secret of [sealed,owner,s.keys.openai,s.keys.deepseek])assert.ok(!s.calls[0].options.body.includes(secret));
+  for(const role of ['editor','viewer']){
+    const {code}=await s.call('invites',{op:'issue',role},200,owner);
+    await s.call('ai/status',undefined,403,code);
+    await s.call('ai/analyze',{provider:'openai',analysis:fixture()},403,code);
+  }
+  for(const bad of ['','bad',sealed.slice(0,-1),sealed.slice(0,-2)+(sealed.endsWith('ff')?'00':'ff'),
+    sealOpenAI(s.keys.openai,'SGS-OWNER-'+randomBytes(32).toString('hex'))]){
+    s.env.SGS_OPENAI_SEALED=bad;
+    const warning=await status();
+    assert.match(warning.openAIWarning,/重新绑定/);
+    assert.deepEqual(warning.available,{openai:false,deepseek:true});
+    assert.equal(warning.provider,'deepseek');
+    await s.call('ai/models',{provider:'openai'},503,owner);
+    await run(503);
+  }
+  assert.equal(s.calls.length,1);assert.equal(s.usage().day_count,1);
+  s.respond(()=>deep());
+  assert.equal((await s.call('ai/analyze',{provider:'deepseek',analysis:fixture()},200,owner)).provider,'deepseek');
+  assert.equal(s.calls.at(-1).url,endpoints.deepseek);
+  assert.equal(s.calls.length,2);assert.equal(s.usage().day_count,2);
 });
 
 test('reject unexpected fields, impossible statistics, suspicious credentials and oversized input before billing',async t=>{
@@ -178,7 +220,9 @@ test('reject unexpected fields, impossible statistics, suspicious credentials an
 test('extract completed output only, mask provider errors, enforce caps and never retry or switch providers',async t=>{
   const s=session(t),a=fixture();
   const cases=[
-    ['openai',()=>Response.json({status:'incomplete',output:[{type:'message',content:[{type:'output_text',text:'部分'}]}]})],
+    ['openai',()=>Response.json({model:models.openai,status:'incomplete',output:[{type:'message',content:[{type:'output_text',text:'部分'}]}]})],
+    ['openai',()=>Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:'缺模型'}]}]})],
+    ['openai',()=>mock('错模型','gpt-6-luna')],['openai',()=>mock('错模型','gpt-6.2-sol-test')],
     ['deepseek',()=>Response.json({choices:[{finish_reason:'length',message:{content:'部分'}}]})],
     ['deepseek',()=>Response.json({choices:[{message:{reasoning_content:'PRIVATE_MARKER'}}]})],
     ['openai',()=>mock('  ')],['openai',()=>mock('长'.repeat(12001))],['deepseek',()=>deep(s.owner)],
@@ -199,7 +243,7 @@ test('extract completed output only, mask provider errors, enforce caps and neve
     assert.equal(s.calls.length,before+1);
     assert.equal(s.calls.at(-1).url,endpoints[provider]);
   }
-  s.respond(()=>Response.json({output:[{type:'message',content:[
+  s.respond(()=>Response.json({model:models.openai,status:'completed',output:[{type:'message',content:[
     {type:'output_text',text:'一段'},{type:'output_text',text:'二段'}]}]}));
   assert.equal((await s.analyze(a)).text,'一段\n二段');
   assert.equal(s.usage().day_count,cases.length+1);

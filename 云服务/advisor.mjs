@@ -160,6 +160,25 @@ async function advisorRead(response){
   }finally{reader.releaseLock();}
 }
 
+// A site can bind the key directly or bind a sealed version. The latter requires
+// the verified owner credential for this request, never the database hash.
+async function advisorOpenAIKey(env,bearer){
+  const sealed=env.SGS_OPENAI_SEALED;
+  if(sealed===undefined)return env.OPENAI_API_KEY;
+  const fail='OpenAI 配置无法读取，请管理员检查服务密钥，近期更换过管理员凭据时请重新绑定。';
+  check(typeof sealed==='string'&&/^v1\.(?:[0-9a-f]{2}){52,556}$/.test(sealed),fail,503);
+  try{
+    const b=Uint8Array.from(sealed.slice(3).match(/../g),s=>parseInt(s,16));
+    const source=await crypto.subtle.importKey('raw',encoder.encode(bearer),'HKDF',false,['deriveKey']);
+    const key=await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:b.slice(0,16),
+      info:encoder.encode('sgs:openai:v1')},source,{name:'AES-GCM',length:256},false,['decrypt']);
+    const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(16,28)},key,b.slice(28));
+    const token=new TextDecoder('utf-8',{fatal:true}).decode(raw);
+    check(/^[\x21-\x7e]{8,512}$/.test(token),fail,503);
+    return token;
+  }catch{throw new Refusal(fail,503);}
+}
+
 async function advisorSend(provider,key,prompt,privateValues){
   const open=provider==='openai',model=advisorModels[provider];
   const url=open?'https://api.openai.com/v1/responses':'https://api.deepseek.com/chat/completions';
@@ -179,7 +198,9 @@ async function advisorSend(provider,key,prompt,privateValues){
     const result=await advisorRead(response);
     let content;
     if(open){
-      if(Array.isArray(result?.output)&&(result.status===undefined||result.status==='completed')){
+      check(typeof result?.model==='string'&&/^gpt-6\.2-sol(?:-\d{4}-\d\d-\d\d)?$/.test(result.model),
+        '未能核实本次复盘的 OpenAI 模型，未自动重试或切换服务。',502);
+      if(Array.isArray(result?.output)&&result.status==='completed'){
         content=result.output.filter(m=>m?.type==='message'&&Array.isArray(m.content))
           .flatMap(m=>m.content).filter(c=>c?.type==='output_text'&&typeof c.text==='string')
           .map(c=>c.text).join('\n');
@@ -191,7 +212,15 @@ async function advisorSend(provider,key,prompt,privateValues){
     const text=typeof content==='string'?content.trim():'';
     check(text&&Array.from(text).length<=12000&&!advisorSensitive(text,privateValues),
       'AI 服务未返回可用的完整复盘，积分与排名未变。',502);
-    return {text,model,provider};
+    const receipt={text,model,provider};
+    if(open){
+      receipt.servedModel=result.model;
+      if(int(result.usage?.input_tokens,0,10000000)&&int(result.usage?.output_tokens,0,10000000)){
+        receipt.inputTokens=result.usage.input_tokens;
+        receipt.outputTokens=result.usage.output_tokens;
+      }
+    }
+    return receipt;
   }catch(e){
     if(controller.signal.aborted)throw new Refusal('等待 AI 复盘超时，服务可能已计费，请先核对用量。',504);
     if(e instanceof Refusal)throw e;
@@ -228,11 +257,20 @@ async function clubAdvisor(request,env){
     check(['/api/ai/status','/api/ai/analyze','/api/ai/models'].includes(path),'没有找到该接口。',404);
     const status=path==='/api/ai/status';
     check(request.method===(status?'GET':'POST'),'此接口不支持这种请求方式。',405);
-    const keys={openai:env.OPENAI_API_KEY,deepseek:env.DEEPSEEK_API_KEY};
+    const bearer=request.headers.get('Authorization').slice(7);
+    const keys={deepseek:env.DEEPSEEK_API_KEY};
+    let openError;
+    try{keys.openai=await advisorOpenAIKey(env,bearer);}
+    catch(e){
+      if(!(e instanceof Refusal)||e.status!==503)throw e;
+      openError=e;
+    }
     const configured=k=>typeof k==='string'&&/^[\x21-\x7e]{8,512}$/.test(k);
     const available={openai:configured(keys.openai),deepseek:configured(keys.deepseek)};
-    if(status)return reply({provider:available.openai?'openai':available.deepseek?'deepseek':'',available,models:advisorModels});
+    if(status)return reply({provider:available.openai?'openai':available.deepseek?'deepseek':'',available,
+      models:advisorModels,...(openError?{openAIWarning:openError.message}:{})});
     const body=await input(request);
+    if(openError&&body?.provider==='openai')throw openError;
     if(path==='/api/ai/models'){
       check(advisorShape(body,['provider'])&&typeof body.provider==='string'&&Object.hasOwn(advisorModels,body.provider),'请选择指定服务商。');
       check(available[body.provider],'管理员尚未设置此服务。',503);
@@ -242,8 +280,8 @@ async function clubAdvisor(request,env){
       Object.hasOwn(advisorModels,body.provider),'请选择有效的复盘服务并核对提交内容。');
     const {provider,analysis}=body;
     check(available[provider],'该 AI 服务尚未配置，请联系管理员。',503);
-    const bearer=request.headers.get('Authorization').slice(7);
     const privateValues=[...Object.values(keys).filter(configured),bearer,env.SGS_OWNER_HASH];
+    if(typeof env.SGS_OPENAI_SEALED==='string'&&env.SGS_OPENAI_SEALED.length>=8)privateValues.push(env.SGS_OPENAI_SEALED);
     const prompt=advisorPrompt(analysis,privateValues);
     check(!advisorSensitive(prompt,privateValues),'复盘内容中含疑似凭证，已阻止发送。');
     await advisorReserve(env.DB);
