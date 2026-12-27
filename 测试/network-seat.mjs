@@ -30,13 +30,17 @@ async function run(){
    locale:'zh-CN',timezoneId:'Asia/Shanghai',serviceWorkers:'block'});
  const p=await ctx.newPage();p.setDefaultTimeout(20000);
  const scriptErrors=[];p.on('pageerror',e=>scriptErrors.push(e.name));
+ let fixture;
+ const planned=first?{0:'A2',2:'A3'}:{1:'B3',2:'B3',3:'B2'};
  const writes=[];let releaseAt=0,dropNext=false,seenAck=0,dropId='',retained=null;
  await p.route('**/*',async route=>{
   const rq=route.request(),t=new URL(rq.url());
   if(t.origin!==new URL(url).origin)return route.abort('blockedbyclient');
-  if(t.pathname==='/api/write'&&rq.method()==='POST'){
+  if(rq.method()!=='GET'&&rq.method()!=='HEAD'&&rq.method()!=='OPTIONS'){
+   if(t.pathname!=='/api/write'||rq.method()!=='POST'||!fixture)return route.abort('blockedbyclient');
    const data=rq.postDataJSON();
-   if(data.op!=='add')return route.abort('blockedbyclient');
+   if(data.op!=='add'||data.term!==fixture.id||data.desk!==fixture.desk||!Number.isInteger(data.version)||
+      !Object.hasOwn(planned,data.version)||data.result!==planned[data.version])return route.abort('blockedbyclient');
    const event={req:data.req,result:data.result,v:data.version,issued:Date.now()};
    writes.push(event);
    if(releaseAt&&event.v===2){
@@ -65,8 +69,8 @@ async function run(){
  const term='异网验收 '+probe;
  const safe=await p.evaluate(({term,names})=>T.name===term&&T.first===5&&T.desks.length===1&&T.teams.length===2&&
    T.teams.every((x,i)=>x.name===names[i]&&x.p1==='试员'+i+'甲'&&x.p2==='试员'+i+'乙')&&
-   T.desks[0].number===1&&!T.desks[0].closed&&T.desks[0].a===T.teams[0].id&&T.desks[0].b===T.teams[1].id&&T.desks[0].games.length<=1,{term,names});
- check(safe,'not a clean generated trial term');
+   T.desks[0].number===1&&!T.desks[0].closed&&T.desks[0].a===T.teams[0].id&&T.desks[0].b===T.teams[1].id&&T.desks[0].games.length<=1?{id:T.id,desk:T.desks[0].id}:null,{term,names});
+ check(safe,'not a clean generated trial term');fixture=safe;
  log('same synthetic term verified',probe);
  const count=async n=>p.waitForFunction(n=>!!T&&T.desks.length===1&&T.desks[0].games.length===n&&!busy&&connected,n,{timeout:150000});
  const hands=async()=>p.evaluate(()=>T.desks[0].games.filter(g=>!g.void).map(g=>g.result));
@@ -80,7 +84,13 @@ async function run(){
   for(const [i,n] of [a,b].entries())await rows.filter({hasText:names[i]}).locator('.pointsCol').filter({hasText:new RegExp('^'+n+'$')}).waitFor();
   check(await rows.count()===2,'ranking row count');
   check((await rows.first().innerText()).includes(names[Number(a<b)]),'ranking order');
-  log('visible semester standings',a,b);
+  check(await p.evaluate(({a,b,fixture})=>T.id===fixture.id&&T.desks[0].id===fixture.desk&&state.standings.length===2&&
+    T.teams.every((team,i)=>{
+     const row=state.standings.find(x=>x.team.id===team.id);
+     const n=i?b:a;
+     return !!row&&row.points===n&&row.n===(a+b)/11&&row.rank===(n===Math.max(a,b)?1:2);
+    }),{a,b,fixture}),'server ranking, game count or shared position disagrees');
+  log('matching rendered and server semester standings',a,b);
   if(!stay)await nav(p,'home');
  }
  const clickResult=async r=>{

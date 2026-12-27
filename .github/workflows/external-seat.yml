@@ -1,5 +1,5 @@
 name: Independent live league seat
-run-name: "SGS trial ${{ inputs.trial_id }}"
+run-name: "Independent seat ${{ github.run_number }}"
 "on":
   workflow_dispatch:
     inputs:
