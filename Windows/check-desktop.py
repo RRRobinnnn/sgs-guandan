@@ -27,6 +27,7 @@ def api(name, restype, *args):
 
 find = api("FindWindowW", P, S, S)
 visible = api("IsWindowVisible", I, P)
+enabled = api("IsWindowEnabled", I, P)
 control = api("GetDlgItem", P, P, I)
 owner = api("GetWindow", P, P, D)
 title = api("GetWindowTextW", I, P, S, I)
@@ -52,6 +53,18 @@ def closed_dialog(parent):
     popup = find("#32770", caption)
     if popup and owner(popup, 4) == parent and visible(popup):
         return popup
+
+
+def dialog_ready(parent, *ids):
+    # A message box's window can be visible before its controls have been created.
+    popup = closed_dialog(parent)
+    if popup and all((b := control(popup, n)) and visible(b) and enabled(b) for n in ids):
+        return popup
+
+
+def dismiss(parent, popup, button):
+    assert post(control(popup, button), 0xF5, 0, 0)  # BM_CLICK
+    wait_for(lambda: not closed_dialog(parent) and enabled(parent), "return to control window")
 
 
 def browser_title_visible():
@@ -84,10 +97,10 @@ def check_panel(client):
         wait_for(lambda: find_child(main, None, "Static", "当前无需更新"), "embedded HTTPS and signed feed")
         print("PASS installed Windows EXE checked the public feed itself and accepted the pinned signature")
         assert post(main, 0x111, 104, 0)
-        response = wait_for(lambda: closed_dialog(main), "Check for updates response")
+        response = wait_for(lambda: dialog_ready(main, 1), "Check for updates response")
         version = json.loads((Path(__file__).resolve().parent.parent / "package.json").read_bytes())["version"]
         assert find_child(response, None, "Static", f"当前版本 {version}，没有更新的正式版。")
-        assert post(response, 0x111, 1, 0)
+        dismiss(main, response, 1)
         print("PASS manual check in Windows control window")
     book = base / "SGSGuandan" / "MVP" / "scorebook-v1.json"
     data = json.loads(book.read_bytes())
@@ -102,7 +115,7 @@ def check_panel(client):
         print("No system browser handler available in this VM.")
         post(warning, 0x111, 1, 0)
         time.sleep(.5)
-    else:
+    elif client is None:
         for _ in range(40):
             if browser_title_visible():
                 print("The default browser shows the SGS page title.")
@@ -117,11 +130,14 @@ def check_panel(client):
         if not any([g["result"] for g in d["games"]] == ["A2", "B3"] for d in term["desks"]):
             raise RuntimeError("Scores were not saved by the Windows app.")
     old = book.read_bytes()
-    if not post(main, 0x111, 103, 0):
-        raise RuntimeError("Exit action unavailable")
-    confirm = wait_for(lambda: closed_dialog(main), "close confirmation")
-    if not control(confirm, 6) or not post(confirm, 0x111, 6, 0):
-        raise RuntimeError("Exit confirmation unavailable")
+    def request_exit():
+        assert enabled(main) and post(control(main, 103), 0xF5, 0, 0)
+        return wait_for(lambda: dialog_ready(main, 6, 7), "visible Yes and No on exit confirmation")
+    dismiss(main, request_exit(), 7)
+    assert window() == main and book.read_bytes() == old
+    print("PASS exit cancelled, control panel active and scorebook unchanged")
+    confirm = request_exit()
+    assert post(control(confirm, 6), 0xF5, 0, 0)
     code = child.wait(timeout=20)
     if code != 0 or window() or book.read_bytes() != old:
         raise RuntimeError(f"Exit failed or modified the book ({code})")
