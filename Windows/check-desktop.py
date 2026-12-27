@@ -66,7 +66,7 @@ def browser_title_visible():
             return True
 
 
-def check_panel():
+def check_panel(client):
     main = wait_for(window, "first launch")
     wait_for(lambda: visible(main), "window visibility")
     for i, text in enumerate(["打开积分板", "数据文件夹", "退出积分板"], start=101):
@@ -79,7 +79,6 @@ def check_panel():
     term = data["terms"][0]
     if data["selected"] != term["id"] or not term["demo"] or len(term["teams"]) != 4 or term["first"] != 5:
         raise RuntimeError("Unexpected fresh experience book")
-    old = book.read_bytes()
     print("Normal startup: visible panel, three labelled controls, four demonstration pairs, first place 5.")
     # Only dismiss a no-browser warning owned by our test panel. No browser result is inferred.
     time.sleep(2)
@@ -96,6 +95,13 @@ def check_panel():
             time.sleep(.15)
         else:
             print("No SGS browser title observed. No browser interaction claimed.")
+    if client is not None:
+        if client.wait(timeout=90):
+            raise RuntimeError("UI check failed in its isolated browser")
+        term = json.loads(book.read_bytes())["terms"][0]
+        if not any([g["result"] for g in d["games"]] == ["A2", "B3"] for d in term["desks"]):
+            raise RuntimeError("Scores were not saved by the Windows app.")
+    old = book.read_bytes()
     if not post(main, 0x111, 103, 0):
         raise RuntimeError("Exit action unavailable")
     confirm = wait_for(lambda: closed_dialog(main), "close confirmation")
@@ -118,14 +124,30 @@ def run_normal_launch():
         target.mkdir(exist_ok=True)
         variables[k] = str(target)
     # Do not give a spawned browser any workflow authentication variables.
+    client = None
+    if sys.argv[2:] == ["--edge"]:
+        client_env = {**variables, **{k: os.environ[k] for k in ("SGS_PLAYWRIGHT", "RUNNER_ENVIRONMENT", "RUNNER_TEMP")}}
+        client = subprocess.Popen(["node", Path(__file__).with_name("check-edge.cjs")], cwd=base, env=client_env)
+        for _ in range(400):
+            if (base / "ready.txt").exists():
+                break
+            if client.poll() is not None:
+                raise RuntimeError("No isolated browser available")
+            time.sleep(.1)
+        else:
+            client.terminate()
+            raise TimeoutError("Browser startup timed out.")
     child = subprocess.Popen([exe], cwd=base, env=variables)
     try:
-        check_panel()
+        check_panel(client)
     finally:
         if child.poll() is None:
             child.terminate()
             child.wait(timeout=10)
             time.sleep(1.5)
+        if client is not None and client.poll() is None:
+            client.terminate()
+            client.wait(timeout=10)
 
 
 run_normal_launch()
