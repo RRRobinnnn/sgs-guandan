@@ -3,6 +3,7 @@
 import {createRequire} from 'node:module';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createHash} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
 const {chromium}=createRequire(import.meta.url)(process.env.SGS_PLAYWRIGHT||'playwright-core');
 const url='https://sgs-guandan-league.vastolive25.chatgpt.site/';
 const code=process.env.SGS_TRIAL_EDITOR||'',probe=process.env.SGS_TRIAL_ID||'';
@@ -22,19 +23,22 @@ function sum(hands){
   return [a+h[0],b+h[1]];
  },[0,0]);
 }
-async function run(){
+export async function run(desktop=null){
  check(/^[0-9a-f]{10}$/.test(probe)&&/^sgse-[a-f0-9]{32}$/.test(code),'missing temporary trial authorization');
  const win=process.platform==='win32';
- browser=await chromium.launch({headless:true,...(win?{channel:'msedge'}:process.env.CHROME?{executablePath:process.env.CHROME}:{})});
- const ctx=await browser.newContext({viewport:first?{width:1410,height:900}:{width:390,height:844},hasTouch:!first,
+ if(!desktop)browser=await chromium.launch({headless:true,...(win?{channel:'msedge'}:process.env.CHROME?{executablePath:process.env.CHROME}:{})});
+ const ctx=desktop?.context()||await browser.newContext({viewport:first?{width:1410,height:900}:{width:390,height:844},hasTouch:!first,
    locale:'zh-CN',timezoneId:'Asia/Shanghai',serviceWorkers:'block'});
- const p=await ctx.newPage();p.setDefaultTimeout(20000);
+ const p=desktop||await ctx.newPage();p.setDefaultTimeout(20000);
+ const local=desktop?await p.evaluate(()=>location.origin):null;
+ if(desktop)check(/^http:\/\/127\.0\.0\.1:\d+$/.test(local)&&await p.evaluate(()=>T?.demo&&!isClub()&&!!document.getElementById('joinCode')),'not an isolated desktop fixture');
  const scriptErrors=[];p.on('pageerror',e=>scriptErrors.push(e.name));
  let fixture;
  const planned=first?{0:'A2',2:'A3'}:{1:'B3',2:'B3',3:'B2'};
  const writes=[];let releaseAt=0,dropNext=false,interruptRead=false,seenAck=0,dropId='',retained=null;
  await p.route('**/*',async route=>{
   const rq=route.request(),t=new URL(rq.url());
+  if(local&&t.origin===local&&['GET','HEAD'].includes(rq.method()))return route.continue();
   if(t.origin!==new URL(url).origin)return route.abort('blockedbyclient');
   if(interruptRead&&t.pathname==='/api/read'){
    interruptRead=false;
@@ -60,12 +64,14 @@ async function run(){
   }
   return route.continue();
  });
- phase='reach public HTTPS entry';
- const base=await p.goto(url,{waitUntil:'domcontentloaded',timeout:50000});
- check(base.status()===200,'gateway status '+base.status());
- await p.locator('#joinCode').waitFor();
- check(p.url()===url,'unexpected redirect');
- log('HTTPS entry',base.status(),process.platform,process.arch,browser.version());
+ if(!desktop){
+  phase='reach public HTTPS entry';
+  const base=await p.goto(url,{waitUntil:'domcontentloaded',timeout:50000});
+  check(base.status()===200,'gateway status '+base.status());
+  await p.locator('#joinCode').waitFor();
+  check(p.url()===url,'unexpected redirect');
+  log('HTTPS entry',base.status(),process.platform,process.arch,browser.version());
+ }else log('EXE opened Edge; joining through built-in desktop control',process.platform,process.arch);
  phase='join as editor';
  await p.locator('#joinCode').fill(code);
  await p.locator('#leagueJoin button[type=submit]').click();
@@ -148,12 +154,15 @@ async function run(){
   await p.reload({waitUntil:'domcontentloaded'});
   await act(p,'clubRetry').waitFor();
   check(!interruptRead,'initial read was not interrupted');
-  await p.locator('#joinCode').fill(code);
-  await p.locator('#leagueJoin button[type=submit]').click();
+  if(desktop)await act(p,'clubRetry').click();
+  else{
+   await p.locator('#joinCode').fill(code);
+   await p.locator('#leagueJoin button[type=submit]').click();
+  }
   await p.locator('body[data-club=editor] #root[aria-busy=false]').waitFor();
   await retry.waitFor();
   check(await p.evaluate(({id,req})=>T.id===id&&cloudUnsent?.req===req,{id:fixture.id,req:retained}),'editor rejoin lost the original request id');
-  log('interrupted first read on reload / rejoined by code / retained original request id');
+  log('interrupted first read on reload / '+(desktop?'desktop reconnect':'rejoined by code')+' / retained original request id');
   const retried=p.waitForResponse(r=>r.url()===url+'api/write'&&r.request().method()==='POST');
   await retry.click();check((await retried).status()===200,'idempotent ack missing');
   await retry.waitFor({state:'hidden'});
@@ -172,7 +181,7 @@ async function run(){
  check(!!race?.sent&&!scriptErrors.length,'page errors or no request at revision two');
  log('PASS',JSON.stringify({trial:probe,platform:process.platform,results:final,points:values,race:status,sent:race.sent,comparison:keyDigest(JSON.stringify(table)).slice(0,24)}));
 }
-try{await run()}catch(e){
+if(pathToFileURL(process.argv[1]).href===import.meta.url)try{await run()}catch(e){
  const reason=e.message?.startsWith('trial: ')?e.message.slice(7,120):e.name;
  const type=String(e.message).match(/net::ERR_[A-Z_]+/)?.[0]||'';
  console.error('FAILED',phase,reason,type);

@@ -11,7 +11,9 @@ const {chromium}=require(env.SGS_PLAYWRIGHT);
 const profile=join(base,'Microsoft','Edge','User Data');
 let context,step='fresh profile';
 async function main(){
- assert.ok(!existsSync(profile));
+ // Import removes the ephemeral fixture credential from the process environment before Edge starts.
+ const online=env.SGS_TRIAL_ID?await import('../测试/network-seat.mjs'):null;
+ assert.ok(!existsSync(profile)&&!env.SGS_TRIAL_EDITOR);
  context=await chromium.launchPersistentContext(profile,{headless:false,channel:'msedge',viewport:{width:1410,height:890},timeout:32000,
     acceptDownloads:false,serviceWorkers:'block',locale:'zh-CN',timezoneId:'Asia/Shanghai'});
  step='waiting for the application to open its local dashboard';
@@ -56,5 +58,10 @@ async function main(){
  assert.equal(await app.locator('dialog[open] [data-action=hostAccess]').count(),0);
  assert.equal(errors.length,0);
  console.log('Edge interface PASS: clicked A2 and B3, 12/10 after layout change and reload, standings, invitation gate, no private host control.');
+ if(online){
+   step='independent internet match using the installed app';
+   await online.run(app);
+   assert.equal(errors.length,0);
+ }
 }
 main().catch(e=>{console.error('Edge UI check failed:',step,e.name);process.exitCode=1}).finally(async()=>{if(context)await context.close()});

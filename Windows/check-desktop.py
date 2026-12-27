@@ -96,7 +96,7 @@ def check_panel(client):
         else:
             print("No SGS browser title observed. No browser interaction claimed.")
     if client is not None:
-        if client.wait(timeout=90):
+        if client.wait(timeout=180):
             raise RuntimeError("UI check failed in its isolated browser")
         term = json.loads(book.read_bytes())["terms"][0]
         if not any([g["result"] for g in d["games"]] == ["A2", "B3"] for d in term["desks"]):
@@ -125,8 +125,10 @@ def run_normal_launch():
         variables[k] = str(target)
     # Do not give a spawned browser any workflow authentication variables.
     client = None
-    if sys.argv[2:] == ["--edge"]:
+    if sys.argv[2:] in (["--edge"], ["--edge-league"]):
         client_env = {**variables, **{k: os.environ[k] for k in ("SGS_PLAYWRIGHT", "RUNNER_ENVIRONMENT", "RUNNER_TEMP")}}
+        if sys.argv[2:] == ["--edge-league"]:
+            client_env.update({k: os.environ[k] for k in ("SGS_TRIAL_ID", "SGS_TRIAL_EDITOR")})
         client = subprocess.Popen(["node", Path(__file__).with_name("check-edge.cjs")], cwd=base, env=client_env)
         for _ in range(400):
             if (base / "ready.txt").exists():
