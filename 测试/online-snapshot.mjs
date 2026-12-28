@@ -40,7 +40,7 @@ function session(t){
   const receipts=()=>sql.prepare('SELECT count(*) AS n FROM sgs_receipts').get().n;
   return {owner,env,sql,api,read,write,backup,restore,payload,terms,receipts};
 }
-test('unpaired directory is private, versioned and portable without creating teams or points',async t=>{
+test('unpaired roster names are visible to scorers while only the owner manages and backs up the directory',async t=>{
   const s=session(t),b=await s.read(),id=b.term.id;
   const edit=(await s.api('invites',{op:'issue',role:'editor'})).code;
   const view=(await s.api('invites',{op:'issue',role:'viewer'})).code;
@@ -56,7 +56,11 @@ test('unpaired directory is private, versioned and portable without creating tea
   await s.write(id,data,409);
   for(const code of [edit,view]){
     const page=await s.api('read',undefined,200,code);
-    assert.ok(!Object.hasOwn(page.term,'members')&&!JSON.stringify(page).includes('North Star'));
+    assert.ok(!Object.hasOwn(page.term,'members'));
+    assert.doesNotMatch(JSON.stringify(page),/合成老师/);
+    if(code===edit)assert.deepEqual(page.term.clubRoster.slice(1).map(p=>p.name),['North Star','试员乙']);
+    else assert.doesNotMatch(JSON.stringify(page),/North Star|试员乙/);
+    await s.api('snapshot?term='+id,undefined,403,code);
   }
   const snap=await s.backup(id);
   assert.deepEqual(snap.term.members,members);

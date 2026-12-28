@@ -83,7 +83,7 @@ test('public is read-only before initialization and cannot enter existing privil
   assert.deepEqual(dataOf(sql),initialized);
 });
 
-test('roles share pseudonyms across reordering, roster edits, signup and snapshot restore',async t=>{
+test('scorekeepers see player names and public codes while observers only see codes',async t=>{
   const {call,read,write,editor,viewer,state,open,term}=await room(t);
   const roster=state.term.clubRoster;
   assert.deepEqual(roster.map(p=>p.name),directory.map(p=>p.name));
@@ -95,7 +95,13 @@ test('roles share pseudonyms across reordering, roster edits, signup and snapsho
   }
   assert.match(roster.at(-1).alias,/指导老师/);
   const before=await call('public');
-  for(const page of [before,await read(editor),await read(viewer)]){
+  const scoring=await read(editor);
+  assert.equal(scoring.role,'editor');
+  assert.equal(scoring.clubRosterVersion,1);
+  assert.ok(!scoring.term.members);
+  assert.deepEqual(scoring.term.clubRoster,roster.map(p=>p.role==='player'?p:{...p,name:p.alias}));
+  assert.doesNotMatch(JSON.stringify(scoring),/合成私有导师/);
+  for(const page of [before,await read(viewer),await call('public',undefined,editor)]){
     assert.equal(page.clubRosterVersion,1);
     assert.deepEqual(page.term.clubRoster,roster.map(p=>({...p,name:p.alias})));
     assert.ok(!page.term.members);
@@ -103,6 +109,8 @@ test('roles share pseudonyms across reordering, roster edits, signup and snapsho
   }
   const swapped=await write({op:'members',members:directory.toReversed(),rev:state.rev});
   assert.deepEqual(swapped.term.clubRoster.map(x=>x.alias),roster.map(x=>x.alias).reverse());
+  assert.deepEqual((await read(editor)).term.clubRoster,
+    swapped.term.clubRoster.map(p=>p.role==='player'?p:{...p,name:p.alias}));
   await write(open,editor,409);
   const batch=await write({op:'uPlayers',names:['合成甲０１','独立公开昵称'],rev:swapped.rev});
   assert.equal(batch.term.clubRoster.length,28);
@@ -121,9 +129,24 @@ test('roles share pseudonyms across reordering, roster edits, signup and snapsho
   await write({op:'members',members:directory.slice(1),rev:batch.rev},undefined,400);
   const removed=await write({op:'members',members:directory.slice(0,-1),rev:batch.rev});
   assert.equal(removed.term.clubRoster.length,27);
-  assert.doesNotMatch(JSON.stringify(await read(editor)),/合成甲|合成私有导师/);
+  const active=await read(editor);
+  assert.deepEqual(active.term.clubRoster,removed.term.clubRoster);
+  assert.doesNotMatch(JSON.stringify(active),/合成私有导师/);
+  assert.doesNotMatch(JSON.stringify(await call('public')),/合成甲|合成私有导师|独立公开昵称/);
   const snap=await call('snapshot?term='+term,undefined,undefined,401);
   assert.ok(snap.error);
+});
+
+test('revoking a scoring invitation removes access to the named roster even on an unchanged poll',async t=>{
+  const {call,term,state,editor,viewer,owner}=await room(t);
+  const url='read?term='+term+'&after='+state.rev;
+  assert.equal((await call(url,undefined,editor)).unchanged,true);
+  await call('invites',{role:'editor',op:'revoke'},owner);
+  for(const path of ['read',url])await call(path,undefined,editor,401);
+  for(const page of [await call('read',undefined,viewer),await call('public',undefined,editor)]){
+    assert.doesNotMatch(JSON.stringify(page),/合成甲|合成私有导师/);
+    assert.deepEqual(page.term.clubRoster.map(p=>p.name),state.term.clubRoster.map(p=>p.alias));
+  }
 });
 
 test('bound members can only change names by player ID without resetting the daily limit or the scores',async t=>{
@@ -163,7 +186,10 @@ test('bound members can only change names by player ID without resetting the dai
   await write({...open,number:2,rev:after.rev,players:[player,...ids.slice(4,7)]},editor,409);
   await write({...open,number:2,rev:after.rev,players:[ids[0],...ids.slice(4,7)]},editor,400);
   assert.deepEqual(dataOf(sql),valid);
-  for(const page of [await read(editor),await read(viewer),await call('public')]){
+  const scoring=await read(editor);
+  assert.deepEqual(scoring.term.clubRoster[0],after.term.clubRoster[0]);
+  assert.deepEqual(scoring.term.unified.players,after.term.unified.players);
+  for(const page of [await read(viewer),await call('public')]){
     assert.doesNotMatch(JSON.stringify(page),/合成甲|合成更正名/);
     assert.equal(page.term.unified.players.find(p=>p.id===player).name,after.term.clubRoster[0].alias);
   }
@@ -199,6 +225,9 @@ test('26 students and one teacher can draw three GD tables plus 4–8 TX seats, 
     assert.deepEqual(matches.map(m=>m.players.length),[4,4,4,n]);
     assert.deepEqual(matches.flatMap(m=>m.players).sort(),players.map(p=>p.id).sort());
     const registered=(await read()).term.unified.players;
+    assert.deepEqual(players,registered);
+    assert.deepEqual(result.term.clubRoster.slice(0,26).map(p=>p.name),directory.slice(0,26).map(p=>p.name));
+    assert.doesNotMatch(JSON.stringify(result),/合成私有导师/);
     const names=group=>group.flatMap(m=>m.players.map(id=>registered.find(p=>p.id===id).name));
     assert.ok(directory.slice(0,11).every(x=>names(matches.slice(0,3)).includes(x.name)));
     assert.ok(directory.slice(12,12+n-1).every(x=>names(matches.slice(3)).includes(x.name)));
@@ -209,7 +238,8 @@ test('26 students and one teacher can draw three GD tables plus 4–8 TX seats, 
       assert.deepEqual(page.term.clubRoster.map(p=>p.alias),state.term.clubRoster.map(p=>p.alias));
       assert.ok(page.term.clubRoster.slice(0,12+n).every(p=>/^[a-f0-9]{16}$/.test(p.id)));
       assert.ok(page.term.clubRoster.slice(12+n).every(p=>p.id.startsWith('m-')));
-      assert.doesNotMatch(JSON.stringify(page),/合成甲|合成私有导师/);
+      assert.ok(!page.term.members);
+      if(page!==result)assert.doesNotMatch(JSON.stringify(page),/合成甲|合成私有导师/);
     }
     const snap=await call('snapshot?term='+term,undefined,owner);
     assert.equal(snap.term.clubRoster,undefined);
@@ -247,7 +277,9 @@ test('two scorer devices can save different desks, cannot overwrite one another 
     await write({op:'uRename',player,name:label,syncMember:true,rev:ownerView.rev});
   };
   const saved=await write(command,editor);
-  assert.doesNotMatch(JSON.stringify(saved),/合成甲|合成更正姓名/);
+  assert.equal(saved.term.clubRoster[0].name,label);
+  assert.equal(saved.term.unified.players.find(p=>p.id===player).name,label);
+  assert.doesNotMatch(JSON.stringify(saved),/合成甲01|合成私有导师/);
   assert.deepEqual(await write(command,editor),saved);
   const end=await read();
   assert.equal(end.term.clubRoster[0].id,player);

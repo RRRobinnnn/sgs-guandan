@@ -932,8 +932,10 @@ async function clubDirectory(t,scope,env){
     publicCheck(role==='player'||role==='teacher');
     if(!/^m-\d+$/.test(id))publicId(id);
     const alias=aliases.get(key(name));
-    const known=!linked&&!id.startsWith(privateSignup)&&(scope==='editor'||played?.has(id));
-    return {id,name:scope==='owner'||known?name:alias,alias,role,linked};
+    // Scorers need the current roster for check-in, including players with no matches.
+    const rosterPlayer=scope==='editor'&&linked&&role==='player';
+    const nickname=!linked&&!id.startsWith(privateSignup)&&(scope==='editor'||played?.has(id));
+    return {id,name:scope==='owner'||rosterPlayer||nickname?name:alias,alias,role,linked};
   });
   return {clubRoster,aliases,played};
 }
