@@ -1,4 +1,6 @@
-# SGS 掼蛋积分板 · Windows x64 1.1.0
+# SGS 计分系统 · Windows x64
+
+2.0 草稿保留原启动器名称和数据目录。选择「综合赛」可以在本机试用掼蛋、德州个人积分与复核。先看[现场手册](../综合赛.md)。公开正式版和未升级的网站继续提供固定搭档联赛。
 
 ## 记分
 
@@ -60,7 +62,17 @@ Windows 上使用 PowerShell 实测成品。可选 `-Sha256` 参数接收期望�
 
 在隔离的 GitHub 托管 Windows x64 运行器上使用 PowerShell 7.3 以上，执行 `& ./Windows/test-update.ps1 -Exe $exe`。提供正式签名清单时加 `-Manifest $manifest`。脚本在内存中创建临时测试密钥，不读取正式私钥。它使用合成清单验证签名、下载校验和异常路径，再用已加载的候选 EXE 模拟旧版，检查安装、启动握手与正常退出。测试不向正式包添加跳过验证的开关。
 
-## 手动验证候选版
+## 验证未发布的草稿
+
+在发布主机上核对签名清单和 EXE 摘要，然后运行只读的 [Windows 源码验证](../.github/workflows/windows-from-source.yml)。把分支和摘要换成当次构建值。
+
+```sh
+gh workflow run windows-from-source.yml --ref "$RELEASE_BRANCH" -f sha256="$EXPECTED_SHA256"
+```
+
+打包器会统一文本换行。2.0 草稿使用 Rust 1.99.1 随附的 LLD 23.1.1。运行器为本次测试装入相同版本的链接器，从源码重建，启动实际的 Win32 面板和 Edge，记两局掼蛋、完成两段德州及复核，检查升级与回滚，最后核对整个 EXE 的 SHA-256。请确认日志中有整包摘要相同的通过记录。出现差异可逐项核对 PE 头、代码、只读数据和内嵌文件区的摘要。
+
+## 验证已经公开的正式版
 
 将候选文件命名为 `SGS-Guandan-Windows-x64.exe`。在 GitHub Actions 手动运行 [Windows 验证工作流](../.github/workflows/windows-candidate.yml)，核对目标发布标签并填写来自构建机的 64 位 SHA-256。
 

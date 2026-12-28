@@ -6,10 +6,6 @@ name: Verify signed Windows x64 release
         description: "Expected SHA-256 of SGS-Guandan-Windows-x64.exe"
         type: string
         required: true
-      draft_id:
-        description: "Numeric release ID for a draft. Leave empty for the published version."
-        type: string
-        required: false
 
 permissions:
   contents: read
@@ -30,34 +26,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_PROMPT_DISABLED: "1"
           GH_NO_UPDATE_NOTIFIER: "1"
-          DRAFT_ID: ${{ inputs.draft_id }}
         run: |
           $ErrorActionPreference = 'Stop'
           $version = (Get-Content ./package.json -Raw | ConvertFrom-Json).version
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
-          if ($env:DRAFT_ID) {
-            if ($env:DRAFT_ID -notmatch '^[1-9][0-9]{0,17}$') { throw 'Invalid draft ID' }
-            $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/$env:DRAFT_ID" | ConvertFrom-Json
-            if ($LASTEXITCODE -ne 0 -or !$release.draft -or $release.tag_name -cne "v$version") { throw 'Draft not available or does not match source' }
-            foreach ($name in @('SGS-Guandan-Windows-x64.exe','sgs-update.json')) {
-              $asset = @($release.assets | Where-Object { $_.name -ceq $name -and $_.state -eq 'uploaded' })
-              if ($asset.Count -ne 1) { throw 'Missing or duplicate attachment' }
-              $file = Join-Path $env:RUNNER_TEMP $name
-              gh api -H 'Accept: application/octet-stream' "repos/$env:GITHUB_REPOSITORY/releases/assets/$($asset[0].id)" > $file
-              if ($LASTEXITCODE -ne 0 -or (Get-Item $file).Length -ne $asset[0].size) { throw 'Attachment download failed' }
-            }
-            "SGS_VERIFY_RELEASE_FEED=0" >> $env:GITHUB_ENV
-          } else {
-            gh release download "v$version" --repo "$env:GITHUB_REPOSITORY" --pattern 'SGS-Guandan-Windows-x64.exe' --pattern 'sgs-update.json' --dir "$env:RUNNER_TEMP"
-            if ($LASTEXITCODE -ne 0) { throw 'Candidate download failed' }
-            "SGS_VERIFY_RELEASE_FEED=1" >> $env:GITHUB_ENV
-          }
+          gh release download "v$version" --repo "$env:GITHUB_REPOSITORY" --pattern 'SGS-Guandan-Windows-x64.exe' --pattern 'sgs-update.json' --dir "$env:RUNNER_TEMP"
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate download failed' }
       - name: Verify and unpack Playwright Core (no lifecycle scripts)
         shell: pwsh
         run: ./Windows/setup-test-browser.ps1
       - name: Verify hash, native runtime, assets, permissions and scoring
         shell: pwsh
         env:
+          SGS_VERIFY_RELEASE_FEED: "1"
           EXPECTED_SHA256: ${{ inputs.sha256 }}
         run: |
           $ErrorActionPreference = 'Stop'
@@ -70,10 +51,5 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Window check failed' }
           & ./Windows/test-update.ps1 -Exe $exe -Manifest (Join-Path $env:RUNNER_TEMP 'sgs-update.json')
           if ($LASTEXITCODE -ne 0) { throw 'Release update or rollback failed' }
-          if ($env:SGS_VERIFY_RELEASE_FEED -eq '0') {
-            python -I -B -X utf8 -c "import sys,pathlib; sys.path.insert(0,'Windows'); import updater as u; u.KEY=pathlib.Path('更新/public-key.txt'); r=u.latest(); assert u.version(r.number)<u.version(u.VERSION); print('PASS public signed feed still serves the older version',r.number)"
-            if ($LASTEXITCODE -ne 0) { throw 'Unexpected public feed for a draft' }
-            exit 0
-          }
           python -I -B -X utf8 -c "import sys, pathlib; sys.path.insert(0,'Windows'); import updater as u; u.KEY=pathlib.Path('更新/public-key.txt'); r=u.latest(); assert r.number==u.VERSION and r.digest==sys.argv[1].lower(); print('PASS latest GitHub feed, TLS and pinned signature',r.number)" $env:EXPECTED_SHA256
           if ($LASTEXITCODE -ne 0) { throw 'Live release feed verification failed' }
