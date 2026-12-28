@@ -1,6 +1,11 @@
 name: Verify Windows from source
 "on":
   workflow_dispatch:
+    inputs:
+      sha256:
+        description: "Optional SHA-256 of the exact signed draft EXE for byte-for-byte verification"
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -18,9 +23,19 @@ jobs:
         run: ./Windows/setup-test-browser.ps1
       - name: Test pinned embedded interpreter, then link and run x64 program
         shell: pwsh
+        env:
+          EXPECTED_SHA256: ${{ inputs.sha256 }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $env:PATH = "C:\Program Files\LLVM\bin;" + $env:PATH
+          # Match the release host's LLD without needing permission to read unpublished releases.
+          $toolchain = "1.99.1-x86_64-pc-windows-msvc"
+          rustup toolchain install $toolchain --profile minimal --no-self-update
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to install the pinned Windows linker' }
+          $root = rustup run $toolchain rustc --print sysroot
+          $lld = Join-Path $root 'lib\rustlib\x86_64-pc-windows-msvc\bin\rust-lld.exe'
+          $tools = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'sgs-link')
+          Copy-Item -LiteralPath $lld -Destination (Join-Path $tools 'lld-link.exe')
+          $env:PATH = "$tools;$root\bin;C:\Program Files\LLVM\bin;" + $env:PATH
           $exe = Join-Path $env:RUNNER_TEMP 'SGS Guandan x64.exe'
           clang --version
           lld-link --version
@@ -33,3 +48,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Window check failed' }
           & ./Windows/test-update.ps1 -Exe $exe
           if ($LASTEXITCODE -ne 0) { throw 'Update, relaunch or rollback failed' }
+          if ($env:EXPECTED_SHA256) {
+            if ($env:EXPECTED_SHA256 -notmatch '^[A-Fa-f0-9]{64}$' -or
+                (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne $env:EXPECTED_SHA256) {
+              throw 'This build differs from the supplied draft digest'
+            }
+            Write-Output 'PASS native Windows build and supplied draft have identical SHA-256'
+          }

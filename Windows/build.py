@@ -329,7 +329,8 @@ def main():
         payload = stage(folder, files)
         raw = build(folder, clang, lld)
         sections = check_pe(raw, payload, files)
-        for section in (b".text", b".rdata", b".sgs"):
+        print(f"Verified PE header SHA256 {sha256(raw[:sections[b'.text'][2]]).hexdigest()}")
+        for section in (b".text", b".rdata", b".pdata", b".sgs", b".rsrc", b".reloc"):
             _, size, pos, _, _ = sections[section]
             digest = sha256(memoryview(raw)[pos:pos+size]).hexdigest()
             print(f"Verified PE {section.decode()} {size} bytes SHA256 {digest}")
