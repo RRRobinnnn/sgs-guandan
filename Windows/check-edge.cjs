@@ -21,7 +21,8 @@ async function main(){
  let app;
  for(let n=0;n<190&&!app;n++){
   for(const page of context.pages()){
-   const own=await page.evaluate(()=>location.hostname==='127.0.0.1'&&document.title==='SGS 掼蛋积分板'&&document.readyState!=='loading').catch(()=>false);
+   const own=await page.evaluate(()=>location.hostname==='127.0.0.1'&&
+     ['SGS 掼蛋积分板','SGS 联赛积分板 · 掼蛋与德州'].includes(document.title)&&document.readyState!=='loading').catch(()=>false);
    if(own){app=page;break}
   }
   if(!app)await delay(100);
@@ -52,6 +53,36 @@ async function main(){
  assert.ok(await app.evaluate(()=>T.demo&&total(selectedDesk()).join(',')==='12,10'&&active(selectedDesk()).map(g=>g.result).join(',')==='A2,B3'));
  await act('nav','[data-to=rank]').click();
  await app.locator('.podiumArt').first().waitFor();
+ if(!online&&await app.title()==='SGS 联赛积分板 · 掼蛋与德州'){
+   step='open the individual league';
+   const dialog=app.locator('dialog[open]');
+   const field=k=>dialog.locator('[name="'+k+'"]');
+   const save=async()=>{
+     await dialog.locator('[type=submit]').click();
+     await dialog.waitFor({state:'detached'});await app.locator('body:not(.writing)').waitFor();
+   };
+   const old=await app.evaluate(()=>JSON.stringify([T.teams,T.desks,T.first]));
+   await act('nav','[data-to=unified]').click();await act('un-add').click();
+   await field('names').fill('甲席\n乙席\n丙席\n丁席');await save();
+   await act('un-section','[data-key=tables]').click();await act('un-open','[data-game=tx]').click();
+   for(let i=0;i<4;i++)await field('players').nth(i).check();
+   await field('by').fill('开桌员');await save();
+   for(const [i,chips] of [[520,440,360,280],[460,420,380,340]].entries()){
+     step='Texas balances for period '+(i+1);
+     await act('un-round').click();
+     for(const [j,n] of chips.entries())await field('chip'+i).nth(j).fill(String(n));
+     await field('hands'+i).fill('6');await field('wait'+i).fill('0');
+     await field('missed'+i).fill('0');await field('by').fill('记分员');await save();
+   }
+   assert.deepEqual(await app.locator('.u-grid strong').allTextContents(),['72.91','57.64','42.36','27.09']);
+   step='countersign, reload, verify both leagues';
+   await act('un-confirm').click();await field('by').fill('复核员');await save();
+   await app.reload({waitUntil:'domcontentloaded'});await app.locator('.u-room').waitFor();
+   assert.ok(await app.evaluate(()=>T.unified.matches[0].status==='confirmed'));
+   assert.equal(await app.evaluate(()=>JSON.stringify([T.teams,T.desks,T.first])),old);
+   console.log('PASS Edge: four seats, two balances, exact scores, second signature, reload and fixed teams unchanged.');
+   await act('nav','[data-to=home]').click();
+ }
  step='join form';
  await act('club').click();
  await app.locator('dialog[open] #leagueJoin').waitFor();

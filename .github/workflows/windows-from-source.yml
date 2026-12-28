@@ -13,6 +13,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Verify and unpack Playwright Core (no lifecycle scripts)
+        shell: pwsh
+        run: ./Windows/setup-test-browser.ps1
       - name: Test pinned embedded interpreter, then link and run x64 program
         shell: pwsh
         run: |
@@ -26,7 +29,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'The isolated interpreter or build failed' }
           & ./Windows/test-windows.ps1 -Exe $exe
           if ($LASTEXITCODE -ne 0) { throw 'The standalone executable failed' }
-          python -I -B -X utf8 ./Windows/check-desktop.py $exe
+          python -I -B -X utf8 ./Windows/check-desktop.py $exe --edge
           if ($LASTEXITCODE -ne 0) { throw 'Window check failed' }
           & ./Windows/test-update.ps1 -Exe $exe
           if ($LASTEXITCODE -ne 0) { throw 'Update, relaunch or rollback failed' }

@@ -100,7 +100,8 @@ def browser_title_visible():
         if not item:
             return False
         text = c.create_unicode_buffer(160)
-        if visible(item) and title(item, text, 160) and caption in text.value:
+        if visible(item) and title(item, text, 160) and any(
+                t in text.value for t in (caption, "SGS 联赛积分板 · 掼蛋与德州")):
             return True
 
 
