@@ -44,21 +44,23 @@
         rows:term.teams.map(t=>[t.name,t.p1,t.p2,t.retired?'停用':'在用'])}
     ];
     if(term.unified){
-      const {rows,details,audit}=SGSScore.board(term.unified);
+      const {rows,details,audit,stage}=SGSScore.board(term.unified);
       sheets.push({name:'个人综合榜',columns:[
         ['组别',14,text],['排名',9,integer],['社员',20,text],['综合积分',14,decimal],
         ['已计场次',12,integer],['占位待核',12,integer],['评奖场次',12,integer],
         ['掼蛋场次',12,integer],['掼蛋场均',12,decimal],['德州场次',12,integer],
-        ['德州场均',12,decimal],['社员编号',23,text]
+        ['德州场均',12,decimal],['社员编号',23,text],['本季状态',14,text]
       ],rows:rows.map(p=>[p.group,p.rank,p.name,p.score,p.n,p.pending,term.unified.target,p.gd.length,
-        SGSScore.mean(p.gd),p.tx.length,SGSScore.mean(p.tx),p.id])},
+        SGSScore.mean(p.gd),p.tx.length,SGSScore.mean(p.tx),p.id,stage])},
       {name:'个人比赛明细',columns:[
         ['活动日期',16,date],['桌号',9,integer],['项目',12,text],['类型',12,text],
         ['状态',12,text],['座位',9,integer],['社员',20,text],['表现分',13,decimal],
         ['综合榜',12,text],['纪律零分',12,text],['掼蛋赛果',18,text],
         ['上段余额',12,integer],['下段余额',12,integer],['净赢',12,integer],
         ['记分员',20,text],['复核人',20,text],['比赛编号',23,text],['社员编号',23,text],
-        ['上段时长秒',16,integer],['上段首次出局秒',18,integer],['下段时长秒',16,integer],['下段首次出局秒',18,integer]
+        ['上段时长秒',16,integer],['上段首次出局秒',18,integer],['下段时长秒',16,integer],['下段首次出局秒',18,integer],
+        ['上段手数',12,integer],['上段最长等待分',18,integer],['上段漏大盲人数',18,integer],
+        ['下段手数',12,integer],['下段最长等待分',18,integer],['下段漏大盲人数',18,integer],['登记顺序',13,integer]
       ],rows:details},{name:'变更记录',columns:[
         ['比赛编号',23,text],['版本',9,integer],['时间',30,text],['操作',17,text],['署名',20,text],
         ['复核人',20,text],['原因',48,text]
@@ -108,7 +110,11 @@
     return units;
   }
   function sheet(title,{columns,rows}){
-    const letter=i=>String.fromCharCode(65+i);
+    const letter=i=>{
+      let label='';
+      for(let n=i+1;n>0;n=Math.floor((n-1)/26))label=String.fromCharCode(65+(n-1)%26)+label;
+      return label;
+    };
     const last=letter(columns.length-1),end=last+(rows.length+2);
     const widths=columns.map(([name,w])=>Math.max(w,width(name)+5));
     const cols=widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('');

@@ -668,6 +668,8 @@ class Book:
                 self.links.pop(body["desk"], None)
             if body["op"] in ("uCorrect", "uResume", "uRestore", "uVoid", "uPenalty"):
                 self.links.pop(f'u.{tid}.{body["match"]}', None)
+            if body["op"] == "uReview":
+                self.links = {k: v for k, v in self.links.items() if not k.startswith(f"u.{tid}.")}
             if body["op"] in ("archiveTerm", "restartTerm"):
                 self.links = {k:v for k, v in self.links.items() if v[0] != body["term"]}
             if body["op"] in ("rename", "replacePair"):
@@ -705,7 +707,7 @@ class Book:
             if str(self.data["rev"]) == after:
                 return dict(unchanged=True, today=today(), selected=self.data["selected"])
             return dict(term=term, rev=self.data["rev"], today=today(), selected=self.data["selected"], warning=self.warning,
-                        unifiedVersion=1,
+                        unifiedVersion=1, unifiedSeasonVersion=1,
                         terms=[dict(id=t["id"], name=t["name"], demo=t["demo"]) for t in self.data["terms"]],
                         bin=[{k:o[k] for k in ("id","kind","name","games","when","individual") if k in o} for o in reversed(self.data.get("bin",[]))
                              if o["kind"] == "term" or o["term"] == term["id"]],

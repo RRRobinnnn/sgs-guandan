@@ -15,7 +15,7 @@ async function main(){
  const online=env.SGS_TRIAL_ID?await import('../测试/network-seat.mjs'):null;
  assert.ok(!existsSync(profile)&&!env.SGS_TRIAL_EDITOR);
  context=await chromium.launchPersistentContext(profile,{headless:false,channel:'msedge',viewport:{width:1410,height:890},timeout:32000,
-    acceptDownloads:false,serviceWorkers:'block',locale:'zh-CN',timezoneId:'Asia/Shanghai'});
+    acceptDownloads:!online,serviceWorkers:'block',locale:'zh-CN',timezoneId:'Asia/Shanghai'});
  step='waiting for the application to open its local dashboard';
  writeFileSync('ready.txt','ready',{flag:'wx'});
  let app;
@@ -81,6 +81,16 @@ async function main(){
    assert.ok(await app.evaluate(()=>T.unified.matches[0].status==='confirmed'));
    assert.equal(await app.evaluate(()=>JSON.stringify([T.teams,T.desks,T.first])),old);
    console.log('PASS Edge: four seats, two balances, exact scores, second signature, reload and fixed teams unchanged.');
+   step='start the appeal window, lock the standings and check the participant list';
+   await act('un-section','[data-key=season]').click();
+   await act('un-uReview').click();await field('by').fill('负责人');await save();
+   assert.ok(await act('un-uSeal').isDisabled());
+   await act('un-section','[data-key=people]').click();
+   assert.equal(await app.locator('[data-action=un-add]').count(),0);
+   step='download local JSON, preview and restore as a separate term';
+   await require('../测试/portable-archive.cjs')(app);
+   assert.equal(await app.evaluate(()=>T.unified.season.at(-1).op),'uReview');
+   console.log('PASS Edge: downloaded local backup, restored as a new term, old book intact after reload.');
    await act('nav','[data-to=home]').click();
  }
  step='join form';

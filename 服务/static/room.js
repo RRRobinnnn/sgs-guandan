@@ -24,7 +24,7 @@ function selectedDesk(){
 }
 function leagueStatus(){
   if(isClub())return '<span class="saved '+(connected?'':'lost')+'"><i></i>'+(connected?'已同步 · '+cloudLabel[cloudRole]:'正在重连')+'</span>';
-  return '<span class="saved '+(connected?'':'lost')+'"><i></i>'+(connected?(state.lan?'手机接入已开':native?'保存与备份':'本机自动保存'):'未连接')+'</span>';
+  return '<span class="saved '+(connected?'':'lost')+'"><i></i>'+(connected?(state.lan?'手机接入已开':canLocalArchive()?'保存与备份':'本机自动保存'):'未连接')+'</span>';
 }
 function brand(){
   return '<div class="brand"><img src="logo.svg" alt="SGS" class="logo"><span></span><strong>策略博弈社</strong></div>';
@@ -39,7 +39,7 @@ function sidebar(){
      (aiEnabled()?btn('apiSettings',icon('settings-2',18)+(isClub()?'联赛 AI 服务':'API 设置'),'railLink',{},a11y('API 设置 ⌘,')):'')+
      clubButton()+btn('rules',icon('book-open',18)+'计分规则','railLink')+
      btn('export',icon('download',18)+'导出成绩','railLink',{},a11y('导出完整学期 Excel'))+
-     '<div class="saveHint">'+(cloudAdmin()?btn('clubFiles',icon('shield-check',16)+'学期备份与恢复','archiveLink'):native&&!isClub()?btn('archive',leagueStatus()+icon('shield-check',16),'archiveLink',{},a11y('本机数据与备份')):leagueStatus())+'</div></div></aside>';
+     '<div class="saveHint">'+(cloudAdmin()?btn('clubFiles',icon('shield-check',16)+'学期备份与恢复','archiveLink'):canLocalArchive()?btn('archive',leagueStatus()+icon('shield-check',16),'archiveLink',{},a11y('本机数据与备份')):leagueStatus())+'</div></div></aside>';
 }
 function startBar(){
   if(tab==='unified')return '';
@@ -500,15 +500,17 @@ setInterval(()=>refresh(),2300);
 window.addEventListener('online',()=>refresh(true));
 
 async function archiveDialog(){
-  if(!native||mobile)return;
+  if(!canLocalArchive())return;
+  const tid=T.id;
   show('本机数据与备份','<div id="backupWait" class="shortHint">正在查找本机副本…</div>');
   const waiting=$('#backupWait',dialog);
   try{
     const data=await api('archive/list',{});
-    if(!waiting.isConnected||!dialog.open)return;
+    if(!waiting.isConnected||!dialog.open||!canLocalArchive()||T?.id!==tid)return;
     const versions=data.versions.map(x=>'<option value="'+esc(x)+'">'+(x==='previous'?'上一次修改前':esc(x)+' 首次修改前')+'</option>').join('');
-    show('本机数据与备份','<div class="backupState">'+icon('shield-check',22)+'<div><b>'+esc(T.name)+'</b><p>本机自动保存 · '+T.teams.length+' 队 · '+checkTotals(T.desks).n+' 局</p></div></div>'+
-      '<p class="helpText">导出的 JSON 包含当前学期的名单、赛程和每一局记录。用它可在这台 Mac 上恢复一份独立的学期副本。</p>'+
+    show('本机数据与备份','<div class="backupState">'+icon('shield-check',22)+'<div><b>'+esc(T.name)+'</b><p>本机自动保存 · '+T.teams.length+' 队 · '+checkTotals(T.desks).n+' 局</p>'+
+      (T.unified?'<p>'+individualSummary()+'</p>':'')+'</div></div>'+
+      '<p class="helpText">导出的 JSON 包含当前学期的名单、赛程、固定搭档和综合赛记录。可在另一台兼容的桌面版上恢复为独立副本。在线联赛请另行备份。</p>'+
       btn('saveArchive',icon('download',17)+'导出本学期备份','dark wide')+
       '<label class="btn outline wide restoreFile">'+icon('files',17)+'从备份文件恢复<input type="file" accept=".json,application/json" id="archiveFile" aria-label="从备份文件恢复"></label>'+
       '<div class="localBackups"><h3>本机历史副本</h3>'+
@@ -517,47 +519,57 @@ async function archiveDialog(){
   }catch(e){if(waiting.isConnected&&dialog.open)explain(e.message);}
 }
 async function saveArchive(){
-  const t=T;
+  const button=$('[data-action=saveArchive]',dialog);
+  if(!button||button.disabled||!canLocalArchive())return;
+  const t=T,name=(t.unified?'SGS 综合赛 · ':'SGS 掼蛋 · ')+t.name.replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g,'_')+' · '+state.today+'.json';
+  button.disabled=true;
   try{
-    const file=await api('archive/export',{term:t.id});
-    const reply=await api('native/save',{base64:file.base64,name:'SGS 掼蛋 · '+t.name.replace(/[\\/:*?"<>|]/g,'_')+' · '+state.today+'.json'});
-    if(reply.done){if(dialog.open)dialog.close();toast('已保存学期备份。');}
-  }catch(e){explain(e.message);}
+    const file=await api('archive/export',{term:t.id},!native);
+    if(!button.isConnected||!dialog.open||!canLocalArchive()||T?.id!==t.id)return;
+    if(native){
+      const reply=await api('native/save',{base64:file.base64,name});
+      if(!reply.done)return;
+    }else downloadLocal(file,name);
+    if(button.isConnected&&dialog.open)dialog.close();
+    toast(native?'已保存学期备份。':'已发起备份下载，请在浏览器中确认保存。');
+  }catch(e){if(button.isConnected)explain(e.message);}
+  finally{button.disabled=false;}
 }
 async function previewArchive(body){
+  if(!canLocalArchive())return;
   const owner=$('.dialogBody',dialog);
   try{
     const data=await api('archive/preview',body);
-    if(!owner.isConnected||!dialog.open)return;
-    const base=data.name.slice(0,23)+' 副本';
+    if(!owner.isConnected||!dialog.open||!canLocalArchive())return;
+    const base=Array.from(data.name).slice(0,23).join('')+' 副本';
     let name=base,num=2;
     while(state.terms.some(t=>t.name===name))name=base+' '+num++;
     show('确认恢复为新学期',form('recover','<p class="helpText">原学期「'+esc(data.name)+'」'+(data.demo?'为体验数据，恢复后仍属于体验学期。':'的成绩将保留在一个新学期中。')+'</p>'+
       '<div class="batchPreview">'+data.teams+' 队 · '+data.desks+' 桌 · '+data.games+' 局 · 头游 '+data.first+' 分</div>'+
-      (data.players!=null?'<div class="batchPreview">综合赛 · '+data.players+' 人 · '+data.matches+' 场 · 保留原状态</div>':'')+
+      (data.players!=null?'<div class="batchPreview">综合赛 · '+data.players+' 人 · '+data.matches+' 场 · '+esc(data.phase||'保留原状态')+'</div>':'')+
       field('name','副本名称',name,'','required maxlength="32"')+
       '<p class="hint">固定搭档牌桌恢复为已收桌。需要继续记分时可以重开，并请手机重新扫码。现有成绩和牌桌不会改变。</p>',
       '恢复副本',{id:data.id}));
   }catch(e){if(owner.isConnected&&dialog.open)explain(e.message);}
 }
 async function recoverArchive(fields){
-  if(!native||mobile||busy)return;
+  if(!canLocalArchive()||busy)return;
   busy=true;bump++;document.body.classList.add('writing');
   try{
     const data=await api('archive/recover',fields);
     if(dialog.open)dialog.close();
-    accept(data);tab='rank';render();window.scrollTo(0,0);toast('已恢复为新学期，原学期保留。');
+    accept(data);tab=T.unified?'unified':'rank';render();window.scrollTo(0,0);toast('已恢复为新学期，原学期保留。');
   }catch(e){explain(e.message);}
   finally{busy=false;document.body.classList.remove('writing');}
 }
 dialog.addEventListener('change',async e=>{
-  if(e.target.id!=='archiveFile'||mobile||!native)return;
+  if(e.target.id!=='archiveFile'||!canLocalArchive())return;
   const item=e.target.files?.[0];
   if(!item)return;
   e.target.value='';
   if(item.size>24*1024*1024)return explain('请选择 24 MB 以内的 SGS 积分板备份。');
   try{
-    const file=await item.text();
+    const file=new TextDecoder('utf-8',{fatal:true}).decode(await item.arrayBuffer());
     if(e.target.isConnected&&dialog.open)await previewArchive({file});
   }catch{explain('文件无法读取，请重新选择备份。');}
 });

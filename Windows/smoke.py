@@ -125,6 +125,30 @@ def check_individual(hub, term, day, write, original):
     return final["term"]["unified"]
 
 
+def check_archive(hub, term, phone):
+    for action in ("list", "preview", "export", "recover"):
+        request(hub, "/api/archive/" + action, auth=phone, body={"term": term}, status=403)
+    assert "previous" in request(hub, "/api/archive/list", body={})["versions"]
+    original = request(hub, "/api/read")["term"]
+    data = request(hub, "/api/archive/export", body={"term": term}, raw=True)
+    assert hub.admin.encode() not in data and phone.encode() not in data
+    obj = json.loads(data)
+    assert obj["term"] == original and obj["format"] == "SGS-unified-term-2"
+    # Preserve both desktop labels, including on the Windows-localized build.
+    logs = obj["term"]["desks"][0]["games"]
+    for row, source in zip(logs, ("Mac", "Windows")):
+        row["source"] = source
+    # A normal API submission is limited to 200 kB. Valid larger files still round-trip.
+    preview = request(hub, "/api/archive/preview", body={"file": " " * 200001 + json.dumps(obj)})
+    assert request(hub, "/api/read")["term"] == original
+    restore = {"id": preview["id"], "name": "独立核验"}
+    clone = request(hub, "/api/archive/recover", body=restore)["term"]
+    assert clone["id"] != term and clone["unified"] == original["unified"]
+    assert [x["source"] for x in clone["desks"][0]["games"][:2]] == ["Mac", "Windows"]
+    request(hub, "/api/archive/recover", body=restore, status=409)
+    assert request(hub, f"/api/read?term={term}")["term"] == original
+
+
 def run(serving, exclusive, in_use):
     if not __debug__:
         raise RuntimeError("Run self-test without Python optimization.")
@@ -197,6 +221,8 @@ def run(serving, exclusive, in_use):
             assert saved["unified"] == unified
             assert [g["result"] for g in saved["desks"][0]["games"]] == ["A3", "B2", "A4", "B3"]
             assert (root / "snapshots/previous.json").is_file()
+            scoped = request(second, f"/api/invite?term={term}&desk={mid}")["key"]
+            check_archive(second, term, scoped)
     # A challenge prevents an unrelated zero-exit binary or an older test from passing CI.
     challenge = os.environ.get("SGS_SMOKE_CHALLENGE") if os.name == "nt" else None
     if challenge:

@@ -1,4 +1,4 @@
-"""Mac-only snapshots. Imported terms always have fresh identities and never replace a term."""
+"""Local desktop snapshots. Restoring a term always creates a separate copy."""
 import base64
 from copy import deepcopy
 from datetime import date, datetime
@@ -20,11 +20,15 @@ def term_format(term):
     return UNIFIED_FORMAT if "unified" in term else FORMAT
 
 
-def export_term(term):
+def export_bytes(term):
     content = json.dumps(dict(format=term_format(term), term=term), ensure_ascii=False,
                          separators=(",", ":"), allow_nan=False).encode("utf-8")
-    check(len(content) <= LIMIT, "学期文件过大，请从应用菜单显示数据文件夹并备份。")
-    return dict(base64=base64.b64encode(content).decode("ascii"))
+    check(len(content) <= LIMIT, "学期文件过大，请退出积分板后备份整个数据文件夹。")
+    return content
+
+
+def export_term(term):
+    return dict(base64=base64.b64encode(export_bytes(term)).decode("ascii"))
 
 
 def calendar_copy(old, ids):
@@ -85,7 +89,7 @@ def duplicate(raw):
             check(type(g["void"]) is bool and type(g["changed"]) is bool, INVALID)
             when = datetime.fromisoformat(g["time"]).isoformat(timespec="seconds")
             source = g["source"]
-            check(source in ("示例","Mac","记分页","补录"), INVALID)
+            check(source in ("示例","Mac","Windows","记分页","补录"), INVALID)
             desk["games"].append(dict(id=uid(),result=g["result"],time=when,source=source,
                                       void=g["void"],changed=g["changed"]))
         copy["desks"].append(desk)
@@ -101,21 +105,29 @@ def versions(book):
                    if re.fullmatch(r"previous|\d{4}-\d{2}-\d{2}",p.stem) and p.is_file()],reverse=True)
 
 
+def unique_keys(pairs):
+    record = dict(pairs)
+    check(len(record) == len(pairs), "这份备份有重复字段，无法可靠还原。请重新导出。")
+    return record
+
+
 def preview(book, body):
+    # A failed preview must not leave an older copy available for confirmation.
+    book.candidate = None
     try:
         if "stored" in body:
             version = body["stored"]
             check(version in versions(book), "这份自动备份已更新，请重新选择。")
             path = book.file.parent / "snapshots" / (version+".json")
-            old = json.loads(path.read_text(encoding="utf-8"))
+            old = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
             term = next((t for t in old["terms"] if t["id"]==body["term"]),None)
             check(term is not None, "这份备份中还没有这个学期。请换一份较新的备份。")
         else:
             content = body["file"]
             check(isinstance(content,str) and len(content.encode())<=LIMIT, INVALID)
-            obj = json.loads(content)
+            obj = json.loads(content, object_pairs_hook=unique_keys)
             term = obj["term"]
-            check(obj["format"] == term_format(term), INVALID)
+            check(obj["format"] == term_format(term), "请选择本机学期备份。在线学期请在联网联赛中恢复。")
         candidate = duplicate(term)
         check(candidate["id"] not in [t["id"] for t in book.data["terms"]], INVALID)
     except (KeyError, ValueError, TypeError, AttributeError, UnicodeError, OverflowError, RecursionError):
@@ -124,7 +136,9 @@ def preview(book, body):
     extra = {}
     if "unified" in candidate:
         u = candidate["unified"]
-        extra = dict(players=len(u["players"]), matches=len(u["matches"]))
+        history = u.get("season", [])
+        phase = {"uReview": "公示中", "uSeal": "已封榜"}.get(history[-1]["op"] if history else None, "进行中")
+        extra = dict(players=len(u["players"]), matches=len(u["matches"]), phase=phase)
     return dict(id=candidate["id"], name=candidate["name"], demo=candidate["demo"],
                 teams=len(candidate["teams"]), desks=len(candidate["desks"]), first=candidate["first"],
                 games=sum(not g["void"] for m in candidate["desks"] for g in m["games"]), **extra)

@@ -3,11 +3,16 @@
 // by the local admin, a scoped phone and a signed-in league scorekeeper.
 const SGSLeague=(()=>{
   const {titles,status,mean,result,board,diagnostics}=SGSScore;
-  const ops={uOpen:'开桌',uDraw:'随机分桌',uRound:'记分',uConfirm:'复核',uCorrect:'更正',uHold:'冻结',uResume:'解冻',uVoid:'作废',uRestore:'恢复',uPenalty:'纪律处理'};
+  const finalOps={uReview:'开始公示',uSeal:'双人封榜',uReopen:'重新开放'};
+  const ops={uOpen:'开桌',uDraw:'随机分桌',uRound:'记分',uConfirm:'复核',uCorrect:'更正',uHold:'冻结',uResume:'解冻',uVoid:'作废',uRestore:'恢复',uPenalty:'纪律处理',...finalOps};
   const activeMatch=m=>['open','submitted','hold'].includes(m.status);
   const owner=()=>!mobile&&(!isClub()||cloudAdmin());
-  const writable=()=>!viewing()&&state.unifiedVersion===1&&!sessionError;
   const term=()=>T.unified||{schema:1,target:8,players:[],matches:[]};
+  const phase=()=>SGSScore.phase(term());
+  const seasonTools=()=>!mobile&&state.unifiedSeasonVersion===1;
+  const writer=()=>!viewing()&&state.unifiedVersion===1&&!sessionError;
+  const writable=()=>writer()&&!phase().locked;
+  const canAct=op=>Object.hasOwn(finalOps,op)?seasonTools()&&owner()&&writer():op==='ai'?owner()&&writer():writable();
   const game=m=>titles[m.game];
   const match=id=>term().matches.find(m=>m.id===id);
   const name=id=>esc(term().players.find(p=>p.id===id)?.name||'已隐藏');
@@ -34,36 +39,40 @@ const SGSLeague=(()=>{
     actionBtn(act,label,{key},current===key?'u-on':'','aria-pressed="'+(current===key)+'"')).join('')+'</div>';
   const stat=(value,caption)=>'<div><strong>'+value+'</strong><small>'+caption+'</small></div>';
   function rules(){
-    const t=term();
+    const t=term(),modern=seasonTools()||mobile&&!isClub();
     show('综合赛 · 计分与公平',[
       '<h3>一人一个编号，项目自由选</h3>',
       tip('正式赛先私下选项目、再公开名单。每人每天一场，开桌顺序决定前 '+t.target+' 场。交流赛只留记录。老掼蛋联赛照常记分，不追溯到个人榜。'),
-      '<h3>掼蛋 · 抽签组队</h3>',tip('四局内固定搭档，头游至末游为 5、3、2、1。团队总分合计 44，两位搭档各得 50 + 2.5 × 本队净胜分。'),
-      '<h3>德州 · 每段 400 点</h3>',tip('4–8 人，盲注 10/20，不涨盲、不补码。随机第一大盲。之后每手按顺时针找下一位有筹码者做大盲，逆推小盲和庄家。中场记完余额重发，所有人回桌，大盲顺延。'),
+      '<h3>掼蛋 · 抽签组队</h3>',tip((modern?'随机分桌，同桌优先轮换搭档。':'现场抽签组队。')+'四局内固定搭档，头游至末游为 5、3、2、1。团队总分合计 44，两位搭档各得 50 + 2.5 × 本队净胜分。'),
+      '<h3>德州 · 每段 400 点</h3>',tip('4–8 人，盲注 10/20，不涨盲、不补码。'+(modern?'同一组人轮换首个大盲。':'随机第一大盲。')+'之后每手按顺时针找下一位有筹码者做大盲，逆推小盲和庄家。中场记完余额重发，所有人回桌，大盲顺延。'),
       tip('额外筹码留在盒内，禁止转赠或兑换。等值找零当众完成。退回无人跟进的投入，再按投入层级分池。零头从庄位左边第一位该池赢家起顺时针分。'),
       tip('净赢 x = 两段余额之和 − 800。P 为全桌正收益合计，M 为最大绝对输赢，D = 10 + max(60, (P + M) ÷ 2)，K = 12 + 4 × 人数。表现分 = 50 + K × x ÷ D。'),
       '<h3>复核与评奖</h3>',tip('另一位成员核对并署名后结算。署名是现场确认记录，不能证明真实身份。有争议先冻结，原顺序占位。故意破坏经核实者记纪律零分。更正留痕，积分按原值重算。'),
       tip('综合积分 = 1000 + 各计入场次的（表现分 − 50）之和 ÷ √已计场次。'+threshold()+'。之后的正式赛只计单项，单项按场均排名。同分并列。'),
-      tip('30 分钟八人桌、少于 40 分钟的八人慢桌建议交流。到提醒时停止开新手，打完当前手。短暂离席照交盲注、自动弃新手。争议请留手次、底池与见证，由两名无利害关系者复核，期末预留 48 小时申诉。')
+      tip('30 分钟八人桌、少于 40 分钟的八人慢桌建议交流。到提醒时停止开新手，打完当前手。短暂离席照交盲注、自动弃新手。争议请留手次、底池与见证，由两名无利害关系者复核。'+
+        (modern?'公示满 48 小时后才可封榜，有更正需重新公示。':'当前服务尚无自动轮换和期末锁榜功能，请由负责人另行公示。'))
     ].join(''),'u-dialog');
   }
   function page(){
     if(state.unifiedVersion!==1)return blank('当前服务尚未升级','本机与公网分别保存。这个联网服务仍使用旧版，请先在本机体验综合赛，管理员升级服务后再连接。',btn('nav','返回掼蛋现场','dark',{to:'home'}));
-    const u=term(),b=board(u);
+    const u=term(),b=board(u),stage=phase();
     const on=u.matches.filter(activeMatch),done=u.matches.filter(m=>m.official&&m.status==='confirmed').length;
-    if(screen)return '<div class="u-room u-cast"><div class="u-heading"><h1>'+esc(T.name)+' · 综合赛</h1>'+
+    if(screen)return '<div class="u-room u-cast"><div class="u-heading"><h1>'+esc(T.name)+' · 综合赛'+(stage.locked?' · '+stage.title:'')+'</h1>'+
       actionBtn('screen','退出大屏',{},'dark')+'</div>'+ranking(b,true)+'</div>';
     return '<div class="u-room"><div class="u-top"><div><small>SGS　/　'+esc(T.name)+(T.demo?'　·　仅供试记':'')+'</small><h1>综合赛</h1></div><div class="u-actions">'+
       actionBtn('rules',icon('book-open',16)+'计分规则')+actionBtn('screen',icon('monitor-up',16)+'大屏')+
       btn('export',icon('download',16)+'导出成绩','outline')+'</div></div>'+
-      choices('section',section,{tables:'比赛现场',rank:'个人榜',history:'比赛记录',people:'社员',stats:'公平性复盘'})+
-      (section==='tables'?(on.length?tables(on):
+      choices('section',section,{tables:'比赛现场',rank:'个人榜',history:'比赛记录',people:'社员',stats:'公平性复盘',...(seasonTools()?{season:'期末结算'}:{})})+
+      (stage.locked&&section!=='season'?stageNotice(stage):'')+
+      (section==='tables'?(stage.locked?ranking(b):on.length?tables(on):
         '<div class="u-hero"><div><small>掼蛋 × 德州　/　个人赛</small><h2>今天，想打哪一场？</h2>'+
         '<p>掼蛋四局，德州上下两段。每人每天一场正式赛。</p><div class="u-actions">'+openButtons(true)+
         '</div></div><div class="u-metrics">'+stat(u.players.length,'社员')+stat(done,'已确认正式赛')+stat(u.target,'评奖场次')+'</div></div>'+start(u))+ranking(b,false,true):
-      section==='rank'?ranking(b):section==='history'?historyPage(u):section==='people'?peoplePage(u,b):fairness(u))+'</div>';
+      section==='rank'?ranking(b):section==='history'?historyPage(u):section==='people'?peoplePage(u,b):
+      section==='season'&&seasonTools()?seasonPage(u,b,stage):fairness(u))+'</div>';
   }
   function openButtons(hero=false){
+    if(phase().locked)return actionBtn('section','查看结算',{key:'season'});
     if(!writable())return '<b>观众席 · 只读</b>';
     const primary=hero?'u-main':'dark',secondary=hero?'u-ghost':'outline';
     if(term().players.length<4)return owner()?actionBtn('add','登记参赛社员',{},primary):'<b>等待管理员登记社员</b>';
@@ -88,7 +97,7 @@ const SGSLeague=(()=>{
         actionBtn('profile',esc(r.name),{id:r.id},'u-name')+'<span class="u-count">'+(single?'正式赛':r.group)+' · '+count+' 场'+
         (!single&&r.pending?' · '+r.pending+' 待核':'')+'</span><strong>'+num(score)+'</strong></div>';
     }).join('');
-    return panel(title,tip(single?'正式单项赛按场均表现分排列，含评奖场次以外的成绩。':threshold()+'。每组独立排名，待核先占位。')+rows,tabs);
+    return panel(title,tip(single?'单项按全部正式赛的场均排列，含超额场次。少量比赛的场均波动大，评奖请看综合正式榜。':threshold()+'。每组独立排名，待核先占位，按未舍入分值排序。')+rows,tabs);
   }
   function profile(id){
     const p=board(term()).people.get(id);
@@ -96,21 +105,76 @@ const SGSLeague=(()=>{
     show(p.name+' · 个人战绩','<div class="u-summary">'+stat(num(p.score),'综合积分')+stat(num(mean(p.gd)),'掼蛋场均')+
       stat(num(mean(p.tx)),'德州场均')+'</div>'+tip(p.group+' · 计入 '+p.n+' 场 · 待核 '+p.pending+' 场')+
       p.events.slice().reverse().map(({m,value,use})=>'<div class="u-record">'+actionBtn('detail',m.day+'　'+pageTitle(m),stampFor(m),'u-name')+
-        '<span>'+use+'</span><b>'+num(value)+'</b></div>').join('')+(owner()?actionBtn('rename','修改昵称',{id}):''),'u-dialog');
+      '<span>'+use+'</span><b>'+num(value)+'</b></div>').join('')+(owner()&&writable()?actionBtn('rename','修改昵称',{id}):''),'u-dialog');
   }
   function peoplePage(u,b){
     const rows=u.players.map(p=>actionBtn('profile','<strong>'+esc(p.name)+'</strong><small>'+b.people.get(p.id).n+' 场 · 查看战绩</small>',{id:p.id},'u-player')).join('');
     return panel('参赛社员 · '+u.players.length,tip('这里使用公开昵称。同一人不要重复登记。改名保留编号和成绩，姓名相同可加班级。')+
-      '<div class="u-player-grid">'+rows+'</div>',owner()?actionBtn('add','登记社员',{},'dark'):'')+
+      '<div class="u-player-grid">'+rows+'</div>',owner()&&writable()?actionBtn('add','登记社员',{},'dark'):'')+
       panel('本季评奖门槛',tip('前 '+u.target+' 场正式赛计入。首桌正式赛开出后本学期锁定。'),
-        owner()&&!u.matches.some(m=>m.official)?actionBtn('target','设置场数'):'');
+        owner()&&writable()&&!u.matches.some(m=>m.official)?actionBtn('target','设置场数'):'');
   }
   function historyPage(u){
     const ms=u.matches.filter(m=>listFilter==='all'||listFilter===m.game||listFilter===m.status).reverse();
-    return panel('比赛记录 · '+ms.length,choices('filter',listFilter,{all:'全部',gd:'掼蛋',tx:'德州',submitted:'待复核',hold:'冻结',void:'作废'})+
+    return panel('比赛记录 · '+ms.length,choices('filter',listFilter,{all:'全部',gd:'掼蛋',tx:'德州',open:'进行中',submitted:'待复核',confirmed:'已确认',hold:'冻结',void:'作废'})+
       ms.slice(0,visible).map(m=>'<div class="u-record">'+actionBtn('detail',m.day+'　'+pageTitle(m),stampFor(m),'u-name')+
         '<span>'+m.players.map(name).join('、')+'</span>'+tag(m)+'</div>').join('')+
         (ms.length>visible?actionBtn('more','再看 40 场'):ms.length?'':tip('还没有符合筛选条件的比赛。')));
+  }
+  const beijing=ms=>new Date(ms+8*3600000).toISOString().slice(0,19).replace('T',' ');
+  function stageNotice(s){
+    return '<div class="u-stage"><div><b>综合赛 · '+s.title+'</b>'+
+      tip(s.review?'公示至北京时间 '+beijing(s.due)+'。有异议请向负责人提供日期、桌号和记录。':'本学期综合赛已结算，成绩与名单已锁定。')+
+      '</div>'+actionBtn('section','查看结算',{key:'season'})+'</div>';
+  }
+  function seasonPage(u,b,s){
+    const incomplete=u.matches.filter(activeMatch);
+    const settled=u.matches.filter(m=>m.official&&m.status==='confirmed').length;
+    const qualified=b.rows.filter(p=>p.n===u.target),tied=qualified.filter(p=>p.rank===1);
+    const short=b.rows.filter(p=>p.n>0&&p.n<u.target);
+    const winners=tied.length?tied.map(p=>esc(p.name)).join('、')+'　'+num(tied[0].score)+' 分':'尚无人达到 '+u.target+' 场，本季没有正式榜第一名。';
+    const heading=s.sealed?'本季正式榜':s.review?'公示名单':'结算前核对';
+    let controls='';
+    if(owner()&&writer()){
+      if(!s.locked)controls=actionBtn('uReview','开始 48 小时公示',{},'dark',incomplete.length||!settled?'disabled':'');
+      if(s.review)controls=actionBtn('uSeal','双人封榜',{},'dark','disabled data-seal="'+s.due+'"');
+      if(s.locked)controls+=actionBtn('uReopen','重新开放',{},'outline');
+    }
+    const todo=incomplete.map(m=>'<div class="u-record">'+actionBtn('detail',m.day+'　'+pageTitle(m),stampFor(m),'u-name')+
+      '<span>'+(m.official?'正式赛':'交流赛')+'</span>'+tag(m)+'</div>').join('');
+    const history=(u.season||[]).slice().reverse().map(e=>'<div class="u-log"><b>'+finalOps[e.op]+'</b>'+
+      (owner()&&e.by?'　'+esc(e.by)+(e.reviewer?' / '+esc(e.reviewer):''):'')+
+      '<small>'+esc(e.at.slice(0,19).replace('T',' '))+' · 已登记 '+e.through+' 桌</small>'+
+      (owner()?esc(e.reason||''):'')+'</div>').join('');
+    return panel(heading+' · '+s.title,
+      '<div class="u-summary">'+stat(settled,'正式赛已确认')+stat(incomplete.length,'未处理')+stat(qualified.length,'达到评奖场数')+'</div>'+
+      '<div class="u-result"><b>'+(tied.length?(tied.length>1?'并列':'')+'第一名　':'')+winners+'</b></div>'+
+      (short.length?'<details class="u-pack"><summary>未满 '+u.target+' 场的参赛者 · '+short.length+' 人</summary>'+
+        short.map(p=>'<div class="u-record">'+actionBtn('profile',esc(p.name),{id:p.id},'u-name')+
+          '<span>已计 '+p.n+' 场'+(p.pending?' · '+p.pending+' 场待核':'')+'</span><b>还差 '+(u.target-p.n)+' 场</b></div>').join('')+'</details>':'')+
+      (s.sealed?tip('本学期综合赛已封榜。请导出 Excel，并另存本学期的完整 JSON 备份。'):
+        s.review?tip('北京时间 '+beijing(s.due)+' 起可以封榜。<b data-appeal="'+s.due+'" role="status"></b>'):
+        tip(incomplete.length?'先处理以下进行中、待复核和冻结的比赛，包括交流赛。':
+          !settled?'至少有一桌正式赛通过复核后才能开始公示。':'所有牌桌均已处理。公示前请确认记分端没有待交记录，并通知社员核对成绩。'))+
+      todo+'<div class="u-actions">'+controls+actionBtn('allRanks','查看综合榜')+btn('export','导出成绩','outline')+'</div>',
+      '<span class="u-tag">'+u.target+' 场评奖</span>')+
+      panel('公示与申诉',tip('公示期间，综合赛名单和成绩只读。社员可凭日期、桌号及原始记录向负责人提出申诉。公示满 48 小时后，两人署名封榜。')+
+        tip('如需更正，管理员与另一位负责人署名重新开放，写明原因，处理争议后重新公示 48 小时。原固定搭档联赛可继续使用。')+history);
+  }
+  function seasonForm(op){
+    const s=phase();
+    if((op==='uReview'&&s.locked)||(op==='uSeal'&&!s.review)||(op==='uReopen'&&!s.locked))
+      return explain('结算阶段已有变化，请刷新。');
+    const message={
+      uReview:'请核对全部赛果和参赛者场次。开始后综合赛将停止录入，本机原综合赛桌码失效。从现在起预留 48 小时接受申诉。',
+      uSeal:'确认申诉均已处理、正式榜和并列名次无误后，两位负责人分别署名。封榜后请保留 JSON 备份。',
+      uReopen:'将重新开放综合赛录入，原公示和封榜记录保留。处理后必须再次公示满 48 小时。'
+    };
+    const achieved=board(term()).rows.filter(p=>p.n===term().target).length;
+    simpleForm(finalOps[op],op,tip(esc(T.name)+' · '+term().target+' 场评奖 · '+achieved+' 人达到门槛')+
+      (!achieved?tip('目前无人获得正式排名。'):'')+tip(message[op])+(op==='uReopen'?reasonField():'')+byField()+
+      (op==='uReview'?'':field('reviewer','第二位负责人署名','','与操作人不同','required maxlength="16"')),
+      '确认'+finalOps[op]);
   }
   function tables(on){
     const m=on.find(x=>x.id===selectedID)||on.at(-1);
@@ -123,12 +187,13 @@ const SGSLeague=(()=>{
   }
   function table(m,detail=false){
     const calc=result(m),tx=m.game==='tx',st=stampFor(m);
-    const ready=m.status==='open',can=writable();
+    const ready=m.status==='open',full=m.version>=200,can=writable()&&(!full||seasonTools()||mobile&&!isClub());
     let main='';
     if(tx){
       const n=m.players.length;
       main=timerMarkup(m)+tip('小盲 10 / 大盲 20　·　每段 '+n*400+' 点　·　'+Math.min(n,6)+' 份 A'+(n>6?'、'+(n-6)+' 份 B':'')+'　·　首个大盲为 1 号位')+
         '<details class="u-pack"><summary>查看筹码分配和轮盲</summary>'+tip('A 包　10 × 4　20 × 3　50 × 2　100 × 2<br>B 包　10 × 3　20 × 1　50 × 1　100 × 3<br>每段 400，不补码。大盲顺时针轮转，输光者跳过，中场重发后所有人回桌，大盲顺延。')+'</details>'+
+        (ready&&can?trackerHint(m):'')+
         '<div class="u-grid u-labels"><span>座位 / 社员</span><span>上段</span><span>下段</span><span>净赢</span><span>表现分</span></div>'+
         m.players.map((id,i)=>'<div class="u-grid"><b>'+ (i+1)+'　'+name(id)+'</b><span>'+(m.rounds[0]?.chips[i]??'—')+'</span><span>'+(m.rounds[1]?.chips[i]??'—')+'</span><span>'+(calc.net?plus(calc.net[i]):'—')+'</span><strong>'+scoreAt(m,calc,i)+'</strong></div>').join('')+
         (calc.net?tip('全桌 P = '+calc.P+'，M = '+calc.M+'，D = '+calc.D+'，K = '+calc.K+'。'+(m.status==='submitted'?'复核后才计入榜单。':'')):'')+
@@ -147,10 +212,11 @@ const SGSLeague=(()=>{
     const actions=(can&&ready?actionBtn('round',tx?(m.rounds.length?'登记下段余额':'登记上段余额'):'记第 '+(m.rounds.length+1)+' 局',st,'dark'):'')+
       (can&&m.status==='submitted'?actionBtn('confirm','复核并结算',st,'dark'):'')+
       (!mobile&&!isClub()&&['open','submitted'].includes(m.status)?actionBtn('invite',icon('smartphone',16)+'本桌扫码',st):'')+
-      (!detail&&!mobile?actionBtn('detail',owner()?'详情与更正':'查看详情',st):'')+
-      (can&&(['open','submitted'].includes(m.status)||owner()&&m.status==='confirmed')?actionBtn('hold','冻结',st):'')+
-      (owner()&&detail?management(m):'');
+      (!detail&&!mobile?actionBtn('detail',owner()&&can&&!full?'详情与更正':'查看详情',st):'')+
+      (can&&!full&&(['open','submitted'].includes(m.status)||owner()&&m.status==='confirmed')?actionBtn('hold','冻结',st):'')+
+      (owner()&&can&&detail?management(m):'');
     return panel(pageTitle(m),tip(m.day+'　/　第 '+m.sequence+' 场　/　'+(m.official?'正式赛':'交流赛')+'　/　'+m.rounds.length+' / '+limit(m)+(tx?' 段':' 局'))+main+signInfo+
+      (full?tip(!activeMatch(m)?'本桌操作已达上限，记录只读。':can?'操作已达上限，只可完成本桌或由管理员双人作废。':'本桌操作已达上限，请联系管理员。'):'')+
       (m.penalties.length?tip('纪律零分　'+m.penalties.map(name).join('、')):'')+'<div class="u-actions">'+actions+'</div>',tag(m));
   }
   function scoreAt(m,c,i){
@@ -174,6 +240,12 @@ const SGSLeague=(()=>{
   }
   function tick(){
     if(!T?.unified)return;
+    const now=Date.now()+clockOffset;
+    for(const el of $$('[data-appeal]')){
+      const mins=Math.ceil((Number(el.dataset.appeal)-now)/60000);
+      el.textContent=mins>0?' 还剩 '+Math.floor(mins/60)+' 小时 '+mins%60+' 分钟。':' 公示期已满。';
+    }
+    for(const el of $$('[data-seal]'))el.disabled=now<Number(el.dataset.seal);
     for(const label of $$('[data-clock]')){
       const m=match(label.dataset.clock);
       if(!m||m.status!=='open'){label.textContent='记录已更新';continue}
@@ -193,6 +265,7 @@ const SGSLeague=(()=>{
   }
   function management(m){
     const s=stampFor(m);
+    if(m.version>=200)return activeMatch(m)?(m.status==='hold'?actionBtn('resume','解冻',s):'')+actionBtn('void','作废比赛',s):'';
     if(m.status==='void')return actionBtn('restore','恢复到冻结',s);
     return (m.status==='hold'?actionBtn('resume','解冻',s):'')+
       actionBtn('correct','更正记录',s)+(m.official&&m.status==='confirmed'?actionBtn('penalty','纪律处理',s):'')+
@@ -209,6 +282,12 @@ const SGSLeague=(()=>{
   }
   function fairness(u){
     const r=diagnostics(u);
+    const v=r.validation,both=r.gd>=30&&r.tx>=30;
+    const check=v?'<h3>用之后的比赛检验</h3>'+
+      tip('仅用 '+v.day+' 及以前的记录，算出 K 乘数 '+v.k.toFixed(3)+'。之后 '+v.gd+' 桌掼蛋、'+v.tx+' 桌德州未参与这次试算。')+
+      tip('后期两项标准差之差从 '+num(v.before)+' 变为 '+num(v.after)+' 分。'+
+        (v.after+0.005<v.before?'差距缩小，仍需结合人数和桌速判断。':'未见明确改善，建议保持现行公式。')):
+      tip('按活动日分组。前期两项各需至少 20 桌，后期各需至少 10 桌，并且两项均有波动。不能在同一天内拆开样本。');
     const review=u.matches.filter(m=>m.official&&m.game==='tx'&&m.status==='confirmed'&&!m.penalties.length&&
       m.rounds.some(x=>x.wait>10||x.missed>0)).reverse();
     const findings=review.slice(0,10).map(m=>{
@@ -226,9 +305,11 @@ const SGSLeague=(()=>{
       (findings?'<h3>可回看 '+review.length+' 桌'+(review.length>10?' · 最近 10 桌':'')+'</h3>'+findings:'')+
       (aiReply?.tid===T.id&&aiReply.rev===state.rev?'<div class="u-log"><b>AI 复盘 · '+esc(aiReply.model)+'</b><pre>'+esc(aiReply.text)+'</pre></div>':''),
       aiEnabled()?actionBtn('ai',aiBusy?'分析中…':'AI 公平性分析',{},'dark',aiBusy?'disabled':''):'')+
-      panel('下一季权重试算',tip(r.factor===null?'两个项目各积累 30 桌再初查。掼蛋 '+r.gd+' 桌，德州 '+r.tx+' 桌。掼蛋零波动时不提供系数。':
-        '供下季验证的 K 乘数为 '+r.factor.toFixed(3)+'。取掼蛋实际标准差与理论值 17.08 之比，上限 50/44。')+
-        tip('先按时间分开校准期和验证期，再检查人数、固定搭档和时长。此页不改积分。异常结果需当桌核对，不能据此认定违规。'));
+      panel('下一季权重试算',tip('掼蛋 '+r.gd+' 桌，德州 '+r.tx+' 桌。每人每次出场等权。'+
+        (r.gd&&r.tx?'实测标准差分别为 '+num(r.full.gd)+'、'+num(r.full.tx)+' 分。':''))+
+        tip(r.factor===null?(both?'有项目的标准差为零，暂停试算。':'两个项目各积累 30 桌再初查。'):
+          '全样本 K 乘数试算为 '+r.factor.toFixed(3)+'。用掼蛋实测标准差除以德州实测标准差，上限 50/44。')+
+        check+tip('只供下季验证，不修改本季积分。波动相近仍不代表机会完全相同，异常结果需要核实。'));
   }
   async function previewAI(){
     if(!aiEnabled()||aiBusy)return;
@@ -306,7 +387,9 @@ const SGSLeague=(()=>{
     updateOpen($('form',dialog));
   }
   function updateOpen(f){
-    const formData=new FormData(f),date=formData.get('day'),official=formData.get('official')==='1',tx=formData.get('game')==='tx';
+    const official=f.elements.official.value==='1';
+    dateRights(f,official);
+    const formData=new FormData(f),date=formData.get('day'),tx=formData.get('game')==='tx';
     const blocked=new Set();
     for(const m of term().matches.filter(m=>m.day===date)){
       if(activeMatch(m)||official&&m.official){
@@ -320,12 +403,17 @@ const SGSLeague=(()=>{
       if(box.checked)selected.push(box.value);
     }
     const n=selected.length,slow=formData.has('slow'),minutes=Number(formData.get('minutes'));
-    const caution=tx?timeAdvice(n,minutes,slow):'';
+    const caution=(tx?timeAdvice(n,minutes,slow):'')+(official&&date<state.today?' · 历史补录仍按登记顺序占用评奖场次。':'');
     const full=official?selected.filter(id=>term().matches.filter(m=>m.official&&(m.status==='void'?m.penalties:m.players).includes(id)).length>=term().target):[];
     $('#uSelection',f).textContent='已选 '+n+' 人'+(blocked.size?' · 灰色表示已占用':'')+
       (full.length?' · '+full.length+' 人已满额，补位只记单项。':'')+
       caution+(tx?inventoryNotice(date,n):'');
     $('button[type=submit]',f).disabled=(tx?n<4||n>8:n!==4);
+  }
+  function dateRights(f,official){
+    const day=f.elements.day;
+    day.readOnly=official&&seasonTools()&&!owner();
+    if(day.readOnly)day.value=state.today;
   }
   function timeAdvice(n,minutes,slow){
     if(n===8){
@@ -347,25 +435,31 @@ const SGSLeague=(()=>{
     const u=term(),b=board(u);
     const rows=u.players.map(p=>'<label class="u-assignment"><span>'+esc(p.name)+
       (b.people.get(p.id).slots>=u.target?'<small>已满额 · 补位</small>':'')+
-      '</span><select data-seat="'+p.id+'"><option value="">未参加</option><option value="gd">掼蛋</option><option value="tx">德州</option></select></label>').join('');
+      '</span><select data-seat="'+p.id+'"><option value="">未参加</option><option value="gd">掼蛋</option><option value="tx">德州</option>'+
+      (seasonTools()?'<option value="flex">两项都可</option>':'')+'</select></label>').join('');
     simpleForm('多人随机分桌 · 正式赛','uDraw',
-      tip('先私下收齐每个人的选择和调剂意愿。只填最终同意的项目，未同意换项的成员可以轮候。正式桌优先留给未满额成员。')+
+      tip('先私下收齐报名。'+(seasonTools()?'只给同意随机调剂的人选“两项都可”，其他人的选择保持不变。':'请填写最终同意的项目。')+
+        (!owner()&&seasonTools()?'记分员只能登记当天正式赛，补录请找管理员。':''))+
       '<div class="u-fields">'+field('day','活动日期',state.today,'','type="date" min="2000-01-01" max="'+state.today+'" required')+
       '<label>德州时长<select name="minutes"><option value="30">30 分钟</option><option value="35" selected>35 分钟</option><option value="40">40 分钟</option></select></label></div>'+
       checkBox('slow','1','德州慢桌 · 末手多留 90 秒')+
-      '<div class="u-draw-grid">'+rows+'</div><div id="uSelection" class="u-checksum" role="status"></div>'+byField()+
-      tip('确认后同时开桌。系统随机分配掼蛋的桌次与搭档、德州座位和首个大盲。开桌提交仅生效一次。'),
+      '<div class="u-draw-grid">'+rows+'</div><label id="uMix" hidden>确定德州总人数<select name="txSeats"></select></label>'+
+      '<div id="uSelection" class="u-checksum" role="status"></div>'+byField()+
+      tip('一次确认同时开桌。'+(seasonTools()?'先抽自愿调剂者，再随机分桌。同桌优先轮换掼蛋搭档和德州首个大盲。':'系统随机分配座位与搭档。')+'开桌后不可换人或重抽。'),
       '锁定选择并随机开桌',null,true);
     updateDraw($('form',dialog));
   }
   function drawChoices(f){
-    const groups={gd:[],tx:[]};
+    const groups={gd:[],tx:[],flex:[]};
     for(const box of $$('select[data-seat]',f)){
       if(box.value&&!box.disabled)groups[box.value].push(box.dataset.seat);
     }
+    if(groups.flex.length)groups.txSeats=Number(f.elements.txSeats.value);
+    else delete groups.flex;
     return groups;
   }
   function updateDraw(f){
+    dateRights(f,true);
     const data=new FormData(f),blocked=new Set();
     for(const m of term().matches){
       if(m.day!==data.get('day')||(!activeMatch(m)&&!m.official))continue;
@@ -375,15 +469,27 @@ const SGSLeague=(()=>{
       el.disabled=blocked.has(el.dataset.seat);
       if(el.disabled)el.value='';
     }
-    const {gd,tx}=drawChoices(f),n=tx.length;
-    const msg=!gd.length&&!n?'选择本次报名者的项目。':
-      gd.length%4?'掼蛋还缺 '+(4-gd.length%4)+' 人凑齐一桌。':
-      n>8?'一套筹码只开一桌德州，请安排 '+(n-8)+' 人调剂或轮候。':
-      n>0&&n<4?'德州还缺 '+(4-n)+' 人。':'将开 '+(gd.length/4+Number(n>0))+' 桌。';
-    $('#uSelection',f).textContent='掼蛋 '+gd.length+' 人 · 德州 '+n+' 人。'+msg+
-      (blocked.size?'灰色为当日已占用。':'')+timeAdvice(n,Number(data.get('minutes')),data.has('slow'))+
-      inventoryNotice(data.get('day'),n);
-    $('button[type=submit]',f).disabled=!(gd.length+n)||gd.length%4!==0||n>8||n>0&&n<4;
+    const {gd,tx,flex=[]}=drawChoices(f),total=gd.length+tx.length+flex.length;
+    const options=SGSScore.txOptions(gd.length,tx.length,flex.length);
+    const pick=f.elements.txSeats;
+    $('#uMix',f).hidden=!flex.length||options.length<2;
+    if(pick.dataset.options!==options.join()){
+      const proposed=options.find(x=>x>=4&&x<=6)??options[0];
+      pick.dataset.options=options.join();
+      pick.innerHTML=options.map(n=>'<option value="'+n+'" '+(proposed===n?'selected':'')+'>德州 '+n+' 人 · 掼蛋 '+(total-n)+' 人</option>').join('');
+    }
+    const n=flex.length&&options.length?Number(pick.value):tx.length;
+    let msg='';
+    if(!total)msg='请先选择报名者的项目。';
+    else if(tx.length>8)msg='德州最多 8 人，请安排 '+(tx.length-8)+' 人自愿调剂或轮候。';
+    else if(!options.length){
+      const missing=[1,2,3,4,5,6].find(k=>SGSScore.txOptions(gd.length,tx.length,flex.length+k).length);
+      msg='现有选择无法全部入座。'+(missing?'至少再找 '+missing+' 位两项都可的社员，或商量轮候。':'请确认轮候或自愿调剂。');
+    }else msg='将开掼蛋 '+(total-n)/4+' 桌、德州 '+Number(n>0)+' 桌。'+(flex.length?'调剂者中 '+(n-tx.length)+' 人打德州，'+(total-n-gd.length)+' 人打掼蛋。':'');
+    $('#uSelection',f).textContent='掼蛋 '+gd.length+' 人 · 德州 '+tx.length+' 人'+(flex.length?' · 两项都可 '+flex.length+' 人':'')+'。'+msg+
+      (blocked.size?'灰色为当日已占用。':'')+(data.get('day')<state.today?'历史补录按登记顺序计入。':'')+
+      timeAdvice(n,Number(data.get('minutes')),data.has('slow'))+inventoryNotice(data.get('day'),n);
+    $('button[type=submit]',f).disabled=!options.length;
   }
 
   function roundEditor(m,i){
@@ -395,9 +501,16 @@ const SGSLeague=(()=>{
     }
     const n=m.players.length;
     const count=(key,label,min,max)=>field(key+i,label,old?.[key]??'','','required inputmode="numeric" type="number" min="'+min+'" max="'+max+'" step="1"');
-    return '<fieldset class="u-entry" data-index="'+i+'"><legend>'+(i?'下':'上')+'段余额 · '+(400*n)+' 点</legend>'+
-      '<div class="u-fields">'+m.players.map((id,j)=>field('chip'+i,(j+1)+'　'+name(id),old?.chips[j]??'','输光填 0',
-        'type="number" min="0" max="'+(400*n)+'" step="10" inputmode="numeric" required')).join('')+'</div>'+
+    return '<fieldset class="u-entry" data-index="'+i+'" data-unit="balance"><legend>'+(i?'下':'上')+'段 · '+(400*n)+' 点</legend>'+
+      '<div class="u-unit"><label>录入方式<select name="unit'+i+'"><option value="balance">本段结束余额</option><option value="net">本段净赢</option></select></label>'+
+      actionBtn('counter','按枚数清点',{i})+'</div>'+
+      '<div class="u-counter" hidden><label>选择座位<select data-to-seat>'+m.players.map((id,j)=>'<option value="'+j+'">'+(j+1)+'　'+name(id)+'</option>').join('')+'</select></label>'+
+      '<div class="u-fields">'+[10,20,50,100].map(v=>'<label>'+v+' 点枚数<input data-chip-value="'+v+'" type="text" inputmode="numeric" maxlength="2" placeholder="0" autocomplete="off"></label>').join('')+'</div>'+
+      '<div class="u-heading"><span role="status">两种 10 点合计。</span>'+actionBtn('putCount','填入该座余额',{i},'dark')+'</div></div>'+
+      '<p class="u-tip u-unit-tip" hidden>本段净赢 = 本段余额 − 400。输了填负数，输光填 −400，持平填 0。点 ± 可切换正负。</p>'+
+      '<div class="u-fields">'+m.players.map((id,j)=>'<div class="u-amount">'+field('chip'+i,(j+1)+'　'+name(id),old?.chips[j]??'','输光填 0',
+        'type="number" min="0" max="'+(400*n)+'" step="10" inputmode="numeric" required')+
+        actionBtn('sign','±',{i,seat:j},'outline',a11y('切换第 '+(j+1)+' 座净赢的正负')+' hidden')+'</div>').join('')+'</div>'+
       '<div class="u-checksum" role="status"></div><div class="u-fields u-observations">'+
       count('hands','已完成手数',1,100)+count('wait','最长等待（分）',0,40)+count('missed','漏大盲人数',0,n)+'</div>'+
       tip('最长等待按整分钟记。漏大盲只数本段始终有筹码却没轮到大盲的人。没有等待或漏盲时填 0。')+
@@ -406,18 +519,191 @@ const SGSLeague=(()=>{
       field('firstOut'+i,'首次出局时刻',old?.firstOut?fmtClock(old.firstOut):'','分:秒，例如 08:10','maxlength="6"')+
       '</div>'+tip('都从本段第一手开始算。首次出局限本段出现零余额时填写，未记录请留空。')+'</details></fieldset>';
   }
+  // The hand counter is an optional, per-tab aid. It never changes a match on its own.
+  // Store seat indices only, scoped to one term and one table. The server owns all scores.
+  const notes=new Map();
+  const noteKey=(m,kind)=>'sgs-note/'+T.id+'/'+m.id+'/'+kind;
+  function readNote(m,kind){
+    const key=noteKey(m,kind);
+    if(notes.has(key))return notes.get(key);
+    try{return JSON.parse(sessionStorage.getItem(key))}catch{return null}
+  }
+  function writeNote(m,kind,entry){
+    const key=noteKey(m,kind);
+    notes.set(key,entry);
+    try{
+      if(entry)sessionStorage.setItem(key,JSON.stringify(entry));
+      else sessionStorage.removeItem(key);
+    }catch{return false}
+    return true;
+  }
+  function forgetNotes(){
+    notes.clear();
+    try{
+      for(const key of Object.keys(sessionStorage))if(key.startsWith('sgs-note/'))sessionStorage.removeItem(key);
+    }catch{}
+  }
+  function saveAmounts(f,m){
+    if(f.dataset.term!==T.id||Number(f.dataset.v)!==m.version||m.status!=='open')return;
+    const i=m.rounds.length;
+    const fields=$$('.u-entry input[name],.u-entry select[name]',f).map(e=>e.value);
+    const {first,rows}=tracker(m),trace=JSON.stringify([first,rows]);
+    const recheck=!!f.elements.checkAfterHand;
+    if(!writeNote(m,'amounts',{v:m.version,i,fields,trace,recheck})){
+      const info=$('.u-draft-note',f);
+      if(info)info.textContent='此浏览器无法保存草稿，请保持页面打开。';
+    }
+  }
+  function restoreAmounts(f,m){
+    const data=readNote(m,'amounts'),i=m.rounds.length;
+    const controls=$$('.u-entry input[name],.u-entry select[name]',f);
+    const saved=data?.v===m.version&&data.i===i&&Array.isArray(data.fields)&&
+      data.fields.length===controls.length&&['net','balance'].includes(data.fields[0])&&
+      data.fields.every(x=>typeof x==='string'&&x.length<=16);
+    const {first,rows}=tracker(m);
+    const changed=saved&&data.trace!==JSON.stringify([first,rows]);
+    const recheck=saved&&(changed||data.recheck);
+    if(saved){
+      controls[0].value=data.fields[0];
+      updateEntries(f,m);
+      controls.slice(1).forEach((el,j)=>{
+        if(!changed||el.name.startsWith('chip'))el.value=data.fields[j+1];
+      });
+      if(f.elements['duration'+i].value||f.elements['firstOut'+i].value)$('details',f).open=true;
+    }
+    if(!saved||changed)prefillHands(f,m);
+    const note=recheck?'已恢复草稿，轮盲记录有变化。旧余额可能已过期，请重新核对手数、计时和每人余额。':
+      saved?'已恢复上次未提交的数字，请按座位复核。':'本页临时保存未提交的数字，关闭标签页可能丢失。';
+    $('.u-entry',f).insertAdjacentHTML('beforebegin','<div class="u-draft"><span class="u-draft-note">'+note+'</span>'+
+      (saved?actionBtn('clearAmounts','清除草稿',stampFor(m),'outline'):'')+'</div>');
+    if(recheck)$('.u-entry',f).insertAdjacentHTML('afterend',
+      '<label class="u-check"><input type="checkbox" name="checkAfterHand" required>已按最后一手重新清点并核对</label>');
+  }
+  function tracker(m){
+    const v=m.version,n=m.players.length,half=m.rounds.length;
+    const saved=readNote(m,'blinds');
+    let first=half?null:0,rows=[];
+    if(saved&&Array.isArray(saved.rows))try{
+      const prev=SGSScore.blinds(n,saved.first,saved.rows);
+      if(saved.v===v&&saved.half===half&&(half||saved.first===0)){
+        first=saved.first;rows=saved.rows;
+      }else if(half===1&&saved.half===0&&saved.v+1===v&&saved.first===0&&m.log.at(-1)?.op==='uRound'&&
+        m.rounds[0].hands===saved.rows.length&&m.rounds[0].chips.every((x,j)=>(x>0)===prev.alive.includes(j))){
+        first=prev.nextFirst;
+      }
+    }catch{}
+    const layout=first===null?null:SGSScore.blinds(n,first,rows);
+    return {v,n,half,first,rows,layout};
+  }
+  const seatCaption=(m,i)=>(i+1)+' 号 '+name(m.players[i]);
+  function trackerHint(m){
+    const {rows,layout}=tracker(m);
+    const msg=!layout?'请确认下段首个大盲':layout.big===null?'本段仅余一人，请清点余额':
+      '第 '+(rows.length+1)+' 手 · 大盲 '+seatCaption(m,layout.big);
+    return '<div class="u-stage u-tracker"><b>'+msg+'</b>'+actionBtn('blinds','轮盲助手',stampFor(m))+'</div>';
+  }
+  function blindForm(m){
+    const {n,half,first,rows,layout}=tracker(m),st=stampFor(m);
+    let body=timerMarkup(m);
+    if(half&&rows.length===0){
+      body+=tip('中场全员重新领 400。下段从上段最后一个大盲的下一席开始，请按实况核对。')+
+        '<label>下段首个大盲<select id="nextBlind"><option value="">选择座位</option>'+
+        m.players.map((id,i)=>'<option value="'+i+'" '+(i===first?'selected':'')+'>'+seatCaption(m,i)+'</option>').join('')+'</select></label>';
+    }
+    if(layout){
+      const {big,small,dealer,alive}=layout;
+      if(big===null||rows.length===100)body+=tip('本段结束，请核对手数与余额。');
+      else body+='<h3>第 '+(rows.length+1)+' 手</h3><div class="u-seats">'+
+        [[big,'大盲 20'],[small,alive.length===2?'小盲 10 · 庄家':'小盲 10'],...(alive.length>2?[[dealer,'庄家']]:[])].map(
+          ([i,role])=>'<div><small>'+role+'</small><strong>'+seatCaption(m,i)+'</strong></div>').join('')+'</div>'+
+        tip('这手结束后，勾选本手新出局者。弃牌但还有筹码的人不勾。')+
+        '<div class="u-picks">'+alive.map(i=>checkBox('out',i,seatCaption(m,i))).join('')+'</div>'+
+        '<div class="u-actions">'+actionBtn('hand','本手完成',st,'dark')+'</div>';
+      if(rows.length){
+        body+=tip('已记 '+rows.length+' 手，'+alive.length+' 人仍有筹码。此时结束本段，'+layout.missed+' 人未轮到大盲。')+
+          '<div class="u-actions">'+actionBtn('undoHand','撤回上一手',st)+actionBtn('round','核账并填手数',st)+'</div>';
+      }
+    }
+    show(pageTitle(m)+' · '+(half?'下':'上')+'段轮盲',body+
+      tip('只在当前标签页辅助记手。请由同一人全程记录，切换设备后需手动核对。余额提交前不会写入积分册。'),'u-dialog');
+    const sel=$('#nextBlind',dialog);
+    if(sel)sel.addEventListener('change',()=>{
+      if(m.version!==match(m.id)?.version)return explain('本桌记录已有更新，请重新打开。');
+      writeNote(m,'blinds',{v:m.version,half,rows:[],first:sel.value===''?null:Number(sel.value)});
+      blindForm(m);render();
+    });
+    tick();
+  }
+  function trackHand(m,undo){
+    const {v,n,half,first,rows}=tracker(m);
+    const out=$$('input[name="out"]:checked',dialog).map(e=>Number(e.value));
+    const next=undo?rows.slice(0,-1):[...rows,out];
+    try{SGSScore.blinds(n,first,next)}catch(e){return explain(e.message)}
+    const saved=writeNote(m,'blinds',{v,half,first,rows:next});
+    blindForm(m);
+    if(!saved)explain('浏览器未允许临时保存，请保持此页打开并手工留底。');
+    render();
+  }
+  function prefillHands(f,m){
+    const i=m.rounds.length,{layout,rows}=tracker(m);
+    if(!rows.length)return;
+    f.elements['hands'+i].value=String(rows.length);
+    f.elements['missed'+i].value=String(layout.missed);
+    $('.u-observations',f).insertAdjacentHTML('beforebegin',tip('已按本页轮盲记录填入手数和漏盲人数，请按实际情况复核。'));
+  }
   function roundForm(m,correct=false){
     const n=m.rounds.length,tx=m.game==='tx';
     const howMany=correct?'<label>更正后已完成的'+(tx?'段数':'局数')+'<select name="count">'+
       Array.from({length:limit(m)+1},(_,j)=>'<option value="'+j+'" '+(j===n?'selected':'')+'>'+j+' '+(tx?'段':'局')+'</option>').join('')+'</select></label>'+
       tip('减少数量将撤回末尾记录。原值保存在操作记录，新结果须重新复核。'):'';
-    const content=(tx?tip('只录本段结束时的余额，逐座复点。'+(n===0&&!correct?'看到保存成功后再收码重发。':'')):
+    const content=(tx?tip('逐座复点，可切换余额与本段净赢。'+(n===0&&!correct?'看到保存成功后再收码重发。':'')):
       tip('A 队　'+duo(m,0)+'<br>B 队　'+duo(m,2)))+howMany+
       (correct?Array.from({length:limit(m)},(_,i)=>roundEditor(m,i)).join(''):roundEditor(m,n))+
       (correct?reasonField():'')+byField();
     simpleForm(pageTitle(m)+(correct?' · 更正':' · 记分'),correct?'uCorrect':'uRound',content,
       correct?'保留原值并更正':n===limit(m)-1?'保存并交复核':'核对并保存',m,tx);
+    if(tx&&!correct)restoreAmounts($('form',dialog),m);
     updateEntries($('form',dialog),m);
+  }
+  function updateCounter(counter){
+    const values=$$('[data-chip-value]',counter),status=$('[role=status]',counter);
+    const valid=values.every(e=>/^[0-9]{0,2}$/.test(e.value)&&Number(e.value)<=(e.dataset.chipValue==='10'?40:20));
+    const amount=values.reduce((v,e)=>v+Number(e.value)*Number(e.dataset.chipValue),0);
+    status.textContent=valid?'余额 '+amount+' 点 · 两种 10 点合计':'两种 10 合计最多 40 枚，其余面值各最多 20 枚。';
+    return valid&&values.some(e=>e.value!=='')?amount:null;
+  }
+  function chipAction(k,d){
+    const f=$('form[data-form=unified]',dialog);
+    if(!f||!['uRound','uCorrect'].includes(f.dataset.op))return;
+    const m=match(f.dataset.match),item=$('.u-entry[data-index="'+d.i+'"]',f);
+    if(!item||!m||m.version!==Number(f.dataset.v))return explain('本桌有新记录，请重新核对。');
+    const counter=$('.u-counter',item),inputs=$$('.u-amount input',item),pick=$('[data-to-seat]',counter);
+    if(k==='counter'){
+      counter.hidden=!counter.hidden;
+      if(!counter.hidden){
+        pick.value=String(Math.max(0,inputs.findIndex(el=>el.value==='')));
+        $('[data-chip-value]',counter).focus();
+      }
+      return;
+    }
+    if(k==='sign'){
+      const e=inputs[d.seat];
+      if(item.dataset.unit==='net'&&e.value!=='')e.value=String(-Number(e.value));
+      e.focus();
+    }else{
+      const amount=updateCounter(counter);
+      if(amount===null||amount>400*m.players.length)return explain('请核对枚数，余额不能超过本桌全部筹码。');
+      const e=inputs[Number(pick.value)];
+      e.value=String(amount-(item.dataset.unit==='net'?400:0));
+      for(const el of $$('[data-chip-value]',counter))el.value='';
+      updateCounter(counter);
+      const next=inputs.findIndex(el=>el.value==='');
+      if(next<0){counter.hidden=true;e.focus()}
+      else{pick.value=String(next);$('[data-chip-value]',counter).focus()}
+      $('.dialogError',dialog).hidden=true;
+    }
+    updateEntries(f,m);
+    if(f.dataset.op==='uRound')saveAmounts(f,m);
   }
   function updateEntries(f,m){
     const count=f.elements.count?Number(f.elements.count.value):limit(m);
@@ -426,12 +712,24 @@ const SGSLeague=(()=>{
       const i=Number(item.dataset.index);
       item.hidden=item.disabled=i>=count;
       if(item.disabled||m.game!=='tx')continue;
-      const amounts=$$('input[name="chip'+i+'"]',item).map(el=>el.value);
+      const unit=f.elements['unit'+i].value,net=unit==='net';
+      const fields=$$('input[name="chip'+i+'"]',item);
+      if(unit!==item.dataset.unit){
+        for(const el of fields){
+          if(el.value!=='')el.value=String(Number(el.value)+(net?-400:400));
+          el.min=String(net?-400:0);el.max=String(400*(fields.length-(net?1:0)));
+          el.placeholder=net?'输光填 −400':'输光填 0';
+        }
+        item.dataset.unit=unit;
+        $('.u-unit-tip',item).hidden=!net;
+        for(const el of $$('[data-action="un-sign"]',item))el.hidden=!net;
+      }
+      const amounts=fields.map(el=>el.value);
       const output=$('.u-checksum',item);
       try{
         if(amounts.includes(''))throw Error('已录 '+amounts.filter(Boolean).length+' / '+m.players.length+' 位，合计 '+amounts.reduce((a,b)=>a+Number(b),0)+' 点。');
-        SGSScore.checkChips(amounts.map(Number),m.players.length);
-        output.textContent='已对平 · '+(m.players.length*400)+' 点。请按座位复核。';
+        SGSScore.readChips(amounts.map(Number),m.players.length,net);
+        output.textContent='已对平 · '+(net?'净赢合计 0，余额 ':'')+(m.players.length*400)+' 点。请按座位复核。';
         output.classList.remove('u-invalid');
       }catch(e){valid=false;output.textContent=e.message;output.classList.add('u-invalid')}
     }
@@ -439,8 +737,7 @@ const SGSLeague=(()=>{
   }
   function readRound(data,m,i){
     if(m.game==='gd')return data.get('gd'+i);
-    const chips=data.getAll('chip'+i).map(Number);
-    SGSScore.checkChips(chips,m.players.length);
+    const chips=SGSScore.readChips(data.getAll('chip'+i).map(Number),m.players.length,data.get('unit'+i)==='net');
     const r={chips,hands:Number(data.get('hands'+i)),wait:Number(data.get('wait'+i)),missed:Number(data.get('missed'+i))};
     for(const key of ['duration','firstOut']){
       const t=String(data.get(key+i)||'').trim().replace('：',':');
@@ -481,8 +778,12 @@ const SGSLeague=(()=>{
     if(!f||!T)return;
     if(f.dataset.op==='uOpen')return updateOpen(f);
     if(f.dataset.op==='uDraw')return updateDraw(f);
+    if(e.target.matches('[data-chip-value]'))updateCounter(e.target.closest('.u-counter'));
     const m=match(f.dataset.match);
-    if(m&&['uRound','uCorrect'].includes(f.dataset.op))updateEntries(f,m);
+    if(m&&['uRound','uCorrect'].includes(f.dataset.op)){
+      updateEntries(f,m);
+      if(f.dataset.op==='uRound'&&m.game==='tx'&&e.target.closest('.u-entry'))saveAmounts(f,m);
+    }
   }
   dialog.addEventListener('input',onInput);
   dialog.addEventListener('change',onInput);
@@ -512,6 +813,13 @@ const SGSLeague=(()=>{
     const label=ops[body.op]||({uTarget:'评奖场次设置',uRename:'昵称修改',uPlayers:'登记'})[body.op];
     const success=await write(body,label+'已保存。',()=>{
       if(mobile)saveReceipt(null);
+      if(body.match){
+        const updated=match(body.match);
+        if(updated?.game==='tx'){
+          writeNote(updated,'amounts',null);
+          if(body.op!=='uRound'||updated.rounds.length===2)writeNote(updated,'blinds',null);
+        }
+      }
       if(body.by&&body.op!=='uConfirm')lastBy=body.by;
       if(body.op==='uOpen'||body.op==='uDraw'){selectedID=term().matches.at(-1)?.id;section='tables'}
       if(body.op==='uPlayers')section='tables';
@@ -573,6 +881,7 @@ const SGSLeague=(()=>{
     if(k==='retry'&&mobile&&receipt)return send(receipt,true);
     if(k==='screen'){screen=!screen;mode='all';return go('unified')}
     if(k==='section'){section=d.key;visible=40;return go('unified')}
+    if(k==='allRanks'){mode='all';section='rank';return go('unified')}
     if(k==='mode'){mode=d.key;return render()}
     if(k==='filter'){listFilter=d.key;visible=40;return render()}
     if(k==='more'){visible+=40;return render()}
@@ -584,7 +893,9 @@ const SGSLeague=(()=>{
       return explain('本桌有新记录，请重新核对。');
     }
     if(k==='detail')return recordDetails(m);
-    if(!writable())return explain('当前为只读状态。');
+    if(!canAct(k))return explain('当前为只读状态。');
+    if(['counter','putCount','sign'].includes(k))return chipAction(k,d);
+    if(Object.hasOwn(finalOps,k))return seasonForm(k);
     if(k==='ai')return previewAI();
     if(k==='add'&&owner())return addPlayers();
     if(k==='choose'&&!mobile)return show('综合赛 · 开桌',tip('先确认所有人的选择，再锁定名单。')+
@@ -602,7 +913,14 @@ const SGSLeague=(()=>{
       tip('默认计最先登记的 8 场。首桌正式赛开出后锁定。'),'保存场数');
     if(!m)return;
     if(k==='invite')return inviteTable(m);
+    if(k==='clearAmounts'&&m.game==='tx'&&m.status==='open'){
+      writeNote(m,'amounts',null);
+      return roundForm(m);
+    }
     if(['copy','enable','renew','renewNow','simulate'].includes(k))return phoneAction(k,m);
+    if(['blinds','hand','undoHand'].includes(k)&&m.game==='tx'&&m.status==='open'){
+      return k==='blinds'?blindForm(m):trackHand(m,k==='undoHand');
+    }
     if(k==='round')return roundForm(m);
     if(k==='confirm')return confirmForm(m);
     if(k==='hold')return changeForm('uHold',m);
@@ -613,7 +931,7 @@ const SGSLeague=(()=>{
   }
   async function submit(f){
     const d=f.dataset,op=d.op,data=new FormData(f);
-    if(!T||T.id!==d.term||!writable()||!f.isConnected||!dialog.open)return explain('学期或当前权限已变更。');
+    if(!T||T.id!==d.term||!canAct(op)||!f.isConnected||!dialog.open)return explain('学期或当前权限已变更。');
     const val=k=>String(data.get(k)??'').trim();
     const body={op,req:uid(),term:d.term};
     if(!d.match){
@@ -621,7 +939,14 @@ const SGSLeague=(()=>{
       body.rev=state.rev;
     }
     if(op==='ai')return askAI(val('uProvider'));
-    if(op==='uTarget')body.target=Number(val('target'));
+    if(Object.hasOwn(finalOps,op)){
+      body.by=val('by');
+      if(op!=='uReview'){
+        body.reviewer=val('reviewer');
+        if(norm(body.reviewer)===norm(body.by))return explain('请由另一位负责人复核。');
+        if(op==='uReopen')body.reason=val('reason');
+      }
+    }else if(op==='uTarget')body.target=Number(val('target'));
     else if(op==='uRename')Object.assign(body,{name:val('name'),player:val('player')});
     else if(op==='uPlayers'){
       body.names=[...data.getAll('import'),...val('names').split(/\r?\n/).map(n=>n.trim()).filter(Boolean)];
@@ -635,7 +960,10 @@ const SGSLeague=(()=>{
       const m=match(d.match);
       if(!m||m.version!==Number(d.v))return explain('本桌有新记录，请关闭并核对，避免覆盖他人的记分。');
       Object.assign(body,{match:m.id,version:m.version,by:val('by')});
-      if(op==='uRound')body.round=readRound(data,m,m.rounds.length);
+      if(op==='uRound'){
+        if(f.elements.checkAfterHand&&!data.has('checkAfterHand'))return explain('请按最后一手重新清点。');
+        body.round=readRound(data,m,m.rounds.length);
+      }
       if(op==='uCorrect')body.rounds=Array.from({length:Number(val('count'))},(_,i)=>readRound(data,m,i));
       if(data.has('reason'))body.reason=val('reason');
       if(data.has('reviewer'))Object.assign(body,{reviewer:val('reviewer'),penalties:data.getAll('penalties')});
@@ -646,5 +974,5 @@ const SGSLeague=(()=>{
   document.addEventListener('keydown',e=>{
     if(screen&&tab==='unified'&&e.key==='Escape'&&!dialog.open){screen=false;render()}
   });
-  return {reset,nav,page,phone,mounted,action,submit,syncClock,hasReceipt:()=>!!receipt};
+  return {reset,nav,page,phone,mounted,action,submit,syncClock,forgetNotes,hasReceipt:()=>!!receipt};
 })();

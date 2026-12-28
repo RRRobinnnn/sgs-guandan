@@ -545,6 +545,17 @@ let score = URL(fileURLWithPath:CommandLine.arguments[1], isDirectory:true).appe
             await SGSLeague.submit(f);
             const term=T.id,m=T.unified.matches[1];
             if(m.status!=='confirmed'||SGSScore.result(m).scores[0].toFixed(2)!=='72.91')return 'points';
+            const other=T.unified.matches[0];
+            const act=async fields=>accept(await api('write',{term,rev:state.rev,req:uid(),by:'记录甲',...fields}));
+            for(const result of ['A2','B2','A4','B3']){
+              await act({op:'uRound',match:other.id,version:T.unified.matches[0].version,round:result});
+            }
+            await act({op:'uConfirm',match:other.id,version:T.unified.matches[0].version,by:'记录乙'});
+            await act({op:'uReview',by:'公示负责人'});
+            render();
+            if(!SGSScore.phase(T.unified).locked||document.querySelector('#root [data-action=un-open]'))return 'unlocked';
+            document.querySelector('#root [data-action=un-section][data-key=season]').click();
+            if(!document.querySelector('[data-action=un-uSeal]')?.disabled)return 'seal';
             const xlsx=await api('export?term='+term);
             if(!xlsx.base64.startsWith('UEsD'))return 'excel';
             const snapshot=await api('archive/export',{term});
@@ -563,7 +574,7 @@ let score = URL(fileURLWithPath:CommandLine.arguments[1], isDirectory:true).appe
             throw NSError(domain:"unified",code:43)
         }
         try await snap(main,"native_individual")
-        print("PASS native multi-table draw, Texas entries, sign-off, Excel, separate archive restore and legacy preservation")
+        print("PASS native multi-table draw, both games, review lock, Excel, separate archive restore and legacy preservation")
     }
     func exercise() async throws {
         let host=desktop!, main=view(host)

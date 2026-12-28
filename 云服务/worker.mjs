@@ -39,7 +39,7 @@ async function serveSGS(request,env) {
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  let result;
  try{
-   if(route==='/api/health')result=Response.json({app:'sgs',version:'2.0',unifiedVersion:1});
+   if(route==='/api/health')result=Response.json({app:'sgs',version:'2.1',unifiedVersion:1,unifiedSeasonVersion:1});
    else{
     const incoming=new Headers(request.headers);
     if(incoming.has('X-SGS-Invite'))incoming.set('Authorization','Bearer '+incoming.get('X-SGS-Invite'));

@@ -44,7 +44,7 @@ function arenaNavigation(){
      'sideNav'+(tab===to?' current':''),{to},(tab===to?'aria-current="page" ':'')+a11y(headTitles[to]+' ⌘'+(i+1)))).join('')+'</nav>'+
     '<div class="arenaUtilities">'+clubButton()+(aiEnabled()?btn('apiSettings',icon('sparkle',17)+'<span>'+(isClub()?'AI 服务':'API 设置')+'</span>','tool apiShortcut',{},a11y('API 设置 ⌘,')):'')+
     tool('rules','book-open','计分规则')+tool('export','download','导出整个学期')+
-    (cloudAdmin()?tool('clubFiles','shield-check','在线学期备份与恢复'):native&&!isClub()?tool('archive','shield-check','本机数据与备份'):'')+themeButton()+'</div></div></header>';
+    (cloudAdmin()?tool('clubFiles','shield-check','在线学期备份与恢复'):canLocalArchive()?tool('archive','shield-check','本机数据与备份'):'')+themeButton()+'</div></div></header>';
 }
 function arenaDashboard(){
   const ds=todayDesks(),m=selectedDesk();

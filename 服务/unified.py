@@ -1,6 +1,8 @@
 """Individual SGS league. All changes are made to the host's private transaction copy."""
+from bisect import bisect_left, bisect_right
+from collections import Counter
 from copy import deepcopy
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from math import sqrt
 import re
 import secrets
@@ -10,7 +12,8 @@ from league import CST, check, current, get, label, score, uid
 
 SETUP = ("uPlayers", "uTarget", "uRename", "uOpen", "uDraw")
 MUTATIONS = ("uHold", "uResume", "uCorrect", "uVoid", "uRestore", "uPenalty")
-ACTIONS = SETUP + MUTATIONS + ("uRound", "uConfirm")
+SEASON = ("uReview", "uSeal", "uReopen")
+ACTIONS = SETUP + MUTATIONS + ("uRound", "uConfirm") + SEASON
 STATES = {"open": "进行中", "submitted": "待复核", "confirmed": "已确认", "hold": "冻结", "void": "已作废"}
 STATE_FIELDS = ("status", "rounds", "signer", "reviewer", "penalties")
 INVALID = "综合联赛备份字段、编号或比赛记录有误。"
@@ -122,11 +125,14 @@ def result(m):
     return {k: deepcopy(m[k]) for k in STATE_FIELDS}
 
 
-def record(m, body):
+def record(m, body, at=None):
     op = body["op"]
-    check(len(m["log"]) < 200, "这桌操作记录已达上限。", 409)
+    # Even an old, full log must be resolvable before review. At most one
+    # resume, four hands and one confirmation can follow the ordinary limit.
+    check(len(m["log"]) < 200 or (m["status"] in ("open", "submitted", "hold") and
+          op in ("uResume", "uRound", "uConfirm", "uVoid")), "已达操作上限，只能完成本桌或双人作废。", 409)
     by = text(body.get("by"))
-    entry = dict(op=op, by=by, at=datetime.now(CST).isoformat(timespec="seconds"), reason="")
+    entry = dict(op=op, by=by, at=at or datetime.now(CST).isoformat(timespec="seconds"), reason="")
     if op in MUTATIONS:
         entry.update(reason=text(body.get("reason"), 100), before=result(m))
     if op in ("uPenalty", "uVoid"):
@@ -183,19 +189,27 @@ def empty_match(body, code, started, sequence):
 
 
 def draw_tables(body, matches, roster_ids):
-    gd, tx = body.get("gd"), body.get("tx")
-    check(type(gd) is list and type(tx) is list and (gd or tx) and len(gd) % 4 == 0 and
-          (not tx or 4 <= len(tx) <= 8), "至少开一桌。掼蛋每桌 4 人，德州限一桌 4 至 8 人。")
-    ids = gd + tx
+    gd, tx, flex = body.get("gd"), body.get("tx"), body.get("flex", [])
+    check(type(gd) is list and type(tx) is list and type(flex) is list, "请核对参赛人员。")
+    seats = body.get("txSeats", len(tx))
+    if "flex" in body or "txSeats" in body:
+        check(flex and "txSeats" in body and number(seats, len(tx), len(tx)+len(flex)),
+              "德州人数不符合自愿调剂范围。")
+    ids = gd + tx + flex
+    check(ids and (len(ids)-seats) % 4 == 0 and (seats == 0 or 4 <= seats <= 8),
+          "至少开一桌。掼蛋每桌 4 人，德州限一桌 4 至 8 人。")
     check(all(isinstance(i, str) and i in roster_ids for i in ids) and len(set(ids)) == len(ids),
           "请核对参赛人员，同一人不可重复报名。")
     busy = {m["number"] for m in matches if m["day"] == body.get("day") and
             m["status"] in ("open", "submitted", "hold")}
     free = [i for i in range(1, 100) if i not in busy]
-    check(len(gd) // 4 + bool(tx) <= len(free), "当日没有足够的空闲桌号。", 409)
+    check((len(ids)-seats) // 4 + bool(seats) <= len(free), "当日没有足够的空闲桌号。", 409)
     # Shuffle the entire pool before grouping. Keep the request intact for retries.
-    gd, tx = gd[:], tx[:]
     rng = secrets.SystemRandom()
+    flex = flex[:]
+    rng.shuffle(flex)
+    split = seats - len(tx)
+    gd, tx = gd + flex[split:], tx + flex[:split]
     rng.shuffle(gd)
     rng.shuffle(tx)
     groups = [("gd", gd[i:i+4]) for i in range(0, len(gd), 4)]
@@ -206,12 +220,98 @@ def draw_tables(body, matches, roster_ids):
             for table, (game, seats) in zip(free, groups)]
 
 
+def rotation(matches):
+    """Break history ties in shuffled order. Never move people across drawn tables."""
+    pairs, firsts, partner, previous = Counter(), Counter(), {}, {}
+    for m in matches:
+        if not m["official"] or m["status"] == "void":
+            continue
+        ids = m["players"]
+        if m["game"] == "gd":
+            for a, b in (ids[:2], ids[2:]):
+                pairs[frozenset((a, b))] += 1
+                partner[a], partner[b] = b, a
+        else:
+            group = frozenset(ids)
+            firsts[group, ids[0]] += 1
+            previous[group] = ids[0]
+
+    def weight(ids):
+        teams = (ids[:2], ids[2:])
+        a, b = (pairs[frozenset(team)] for team in teams)
+        same = sum(partner.get(x) == y or partner.get(y) == x for x, y in teams)
+        return max(a, b), a+b, same
+
+    def arrange(m):
+        ids = m["players"]
+        if m["game"] == "gd":
+            a, b, c, d = ids
+            options = (ids, [a, c, b, d], [a, d, b, c])
+            weights = [weight(option) for option in options]
+            best = min(weights)
+            if best != max(weights):
+                m["players"] = secrets.choice([o for o, w in zip(options, weights) if w == best])
+        else:
+            group = frozenset(ids)
+            if group not in previous:
+                return
+            weights = [(firsts[group, p], previous[group] == p) for p in ids]
+            best = min(weights)
+            # An independent draw, then a swap. Rotating to the first eligible
+            # seat instead would disproportionately put last week's big blind in the small blind.
+            i = secrets.choice([j for j, w in enumerate(weights) if w == best])
+            ids[0], ids[i] = ids[i], ids[0]
+
+    return arrange
+
+
+def reviewable(matches, at):
+    check(all(m["status"] in ("confirmed", "void") for m in matches),
+          "请先处理所有进行中、待复核和冻结的比赛，交流赛也需结清。", 409)
+    check(any(m["official"] and m["status"] == "confirmed" for m in matches),
+          "至少确认一桌正式赛后才能公示。", 409)
+    check(all(entry["at"] <= at for m in matches for entry in m["log"]),
+          "比赛记录晚于公示时间，请检查主机时间。", 409)
+
+
+def season_entry(body, previous, at, through):
+    op = body.get("op")
+    check(op in SEASON, INVALID)
+    prior = previous["op"] if previous else None
+    check(not previous or (previous["at"] <= at and previous["through"] <= through), INVALID)
+    if op == "uReview":
+        check(prior in (None, "uReopen"), "本季已进入公示或封榜。", 409)
+    else:
+        check(prior in ("uReview", "uSeal") and through == previous["through"],
+              "请先公示本季榜单。", 409)
+        if op == "uSeal":
+            check(prior == "uReview", "本季已封榜。", 409)
+            check(datetime.fromisoformat(at)-datetime.fromisoformat(previous["at"]) >= timedelta(hours=48),
+                  "公示满 48 小时才能封榜。", 409)
+    by = text(body.get("by"))
+    reviewer = "" if op == "uReview" else text(body.get("reviewer"))
+    check(normal(by) != normal(reviewer), "请另一位负责人复核并署名。")
+    reason = text(body.get("reason"), 100) if op == "uReopen" else ""
+    return dict(op=op, at=at, through=through, by=by, reviewer=reviewer, reason=reason)
+
+
 def change(book, term, body):
     op = body["op"]
     u = term.setdefault("unified", dict(schema=1, target=8, players=[], matches=[]))
     players, matches = u["players"], u["matches"]
-    if op in SETUP:
+    season = u.get("season", [])
+    previous = season[-1] if season else None
+    if op in SETUP or op in SEASON:
         current(book, body)
+    at = datetime.now(CST).isoformat(timespec="seconds")
+    check(not previous or previous["at"] <= at, "主机时间早于期末操作，请校准时间后重试。", 409)
+    if op in SEASON:
+        if op == "uReview":
+            reviewable(matches, at)
+        entry = season_entry(body, previous, at, len(matches))
+        u.setdefault("season", []).append(entry)
+        return
+    check(not previous or previous["op"] == "uReopen", "本季正在公示或已封榜，请先由管理员重开。", 409)
     if op == "uPlayers":
         names = body.get("names")
         check(type(names) is list and 1 <= len(names) <= 100, "每次可新增 1 至 100 人。")
@@ -229,22 +329,25 @@ def change(book, term, body):
             roster_ids = {p["id"] for p in players}
             tables = draw_tables(body, matches, roster_ids) if op == "uDraw" else [body]
             check(len(matches) + len(tables) <= 1000, "每学期最多 1000 场综合比赛。")
-            started = datetime.now(CST).isoformat(timespec="seconds")
             ids = {m["id"] for m in matches}
+            arrange = rotation(matches)
             for table in tables:
-                m = empty_match(table, uid(), started, len(matches) + 1)
+                m = empty_match(table, uid(), at, len(matches) + 1)
                 check(m["id"] not in ids, "比赛编号分配失败，请重新提交。", 409)
                 ids.add(m["id"])
                 setup(m, roster_ids)
-                if op == "uOpen" and m["official"]:
-                    secrets.SystemRandom().shuffle(m["players"])
-                record(m, table)
+                check(m["day"] <= at[:10], "活动日期不能晚于北京时间今天。")
+                if m["official"]:
+                    if op == "uOpen":
+                        secrets.SystemRandom().shuffle(m["players"])
+                    arrange(m)
+                record(m, table, at)
                 matches.append(m)
         else:
             m = get(matches, body.get("match"))
             check(type(body.get("version")) is int and m["version"] == body["version"],
                   "本桌记录已变化，请核对最新比分。", 409)
-            record(m, body)
+            record(m, body, at)
         conflicts(matches)
 
 
@@ -261,7 +364,7 @@ def validate_history(m, sequence):
     shadow = empty_match(m, m["id"], m["started"], sequence)
     log = m["log"]
     check(set(m) == set(shadow) and valid_time(m["started"]) and type(log) is list and
-          number(m["version"], 1, 200) and len(log) == m["version"], INVALID)
+          number(m["version"], 1, 206) and len(log) == m["version"], INVALID)
     # Find each appended round by walking back from the next saved complete state.
     end = result(m)
     writes = []
@@ -282,9 +385,7 @@ def validate_history(m, sequence):
         writes.append(b)
     for i, b in enumerate(reversed(writes)):
         check((i == 0) == (b["op"] == "uOpen"), INVALID)
-        record(shadow, b)
-        if i:
-            shadow["log"][-1]["at"] = b["at"]
+        record(shadow, b, b["at"])
     # JSON numeric and boolean fields must not compare equal (True == 1 in Python).
     check(_identical(m, shadow), INVALID)
 
@@ -299,8 +400,59 @@ def _identical(a, b):
     return a == b
 
 
+def validate_season(season, matches):
+    check(type(season) is list, INVALID)
+    times, through, releases = [], [], []
+    previous = None
+    for entry in season:
+        check(isinstance(entry, dict) and valid_time(entry.get("at")) and
+              number(entry.get("through"), 1, len(matches)), INVALID)
+        check(_identical(entry, season_entry(entry, previous, entry["at"], entry["through"])), INVALID)
+        if entry["op"] == "uReview":
+            times.append(entry["at"])
+            through.append(entry["through"])
+        elif entry["op"] == "uReopen":
+            releases.append(entry["at"])
+        previous = entry
+    if not times:
+        return
+    if len(releases) < len(times):
+        check(through[-1] == len(matches), INVALID)
+        reviewable(matches, times[-1])
+
+    # A settled table can belong to many reviews, then be corrected after reopening.
+    # Count those ranges without rescanning every match for every review date.
+    # Actions at either boundary can coincide at the stored one-second resolution.
+    confirmed = [0] * (len(times)+1)
+    for m in matches:
+        first = bisect_left(through, m["sequence"])
+        check(first == len(times) or m["started"] <= times[first], INVALID)
+        check(not first or releases[first-1] <= m["started"], INVALID)
+        covered = first
+        log = m["log"]
+        for i, entry in enumerate(log):
+            start = bisect_left(times, entry["at"])
+            check(not start or (start <= len(releases) and releases[start-1] <= entry["at"]), INVALID)
+            if entry["op"] not in ("uConfirm", "uPenalty", "uVoid"):
+                continue
+            start = max(first, start)
+            end = bisect_right(times, log[i+1]["at"]) if i+1 < len(log) else len(times)
+            if end <= start:
+                continue
+            check(start <= covered, INVALID)
+            covered = max(covered, end)
+            if m["official"] and entry["op"] != "uVoid":
+                confirmed[start] += 1
+                confirmed[end] -= 1
+        check(covered == len(times), INVALID)
+    count = 0
+    for delta in confirmed[:-1]:
+        count += delta
+        check(count > 0, INVALID)
+
+
 def validate(u):
-    check(isinstance(u, dict) and set(u) == {"schema", "target", "players", "matches"} and
+    check(isinstance(u, dict) and set(u) - {"season"} == {"schema", "target", "players", "matches"} and
           number(u["schema"], 1, 1) and number(u["target"], 4, 12), INVALID)
     ids = roster(u["players"])
     check(len(identities(u["matches"])) <= 1000, INVALID)
@@ -309,6 +461,8 @@ def validate(u):
         setup(m, ids)
         validate_history(m, sequence)
     conflicts(u["matches"])
+    if "season" in u:
+        validate_season(u["season"], u["matches"])
 
 
 def scores(m):
@@ -335,11 +489,15 @@ def summaries(u):
               for p in u["players"]}
     details, audit = [], []
     target = u["target"]
+    season = u.get("season", [])
+    phase = {"uReview": "公示中", "uSeal": "已封榜"}.get(season[-1]["op"] if season else None, "进行中")
     for m in u["matches"]:
         values = scores(m)
         gd = m["game"] == "gd"
         times = [r.get(k) for r in ([] if gd else m["rounds"]) for k in ("duration", "firstOut")]
         times += [None] * (4 - len(times))
+        observations = [r[k] for r in ([] if gd else m["rounds"]) for k in ("hands", "wait", "missed")]
+        observations += [None] * (6 - len(observations))
         for i, pid in enumerate(m["players"]):
             p, val = people[pid], values.get(pid)
             counted = "不计"
@@ -359,9 +517,11 @@ def summaries(u):
                             p["name"], val, counted, "是" if pid in m["penalties"] else "",
                             " ".join(m["rounds"]) if gd else "", *amounts, *([None] * (2-len(amounts))),
                             sum(amounts)-800 if len(amounts) == 2 else None,
-                            m["signer"], m["reviewer"], m["id"], pid, *times])
+                            m["signer"], m["reviewer"], m["id"], pid, *times, *observations, m["sequence"]])
         for version, e in enumerate(m["log"], 1):
             audit.append([m["id"], version, e["at"], e["op"], e["by"], e.get("reviewer", ""), e["reason"]])
+    for i, e in enumerate(season, 1):
+        audit.append(["学期", i, e["at"], e["op"], e["by"], e["reviewer"], e["reason"]])
     groups = {"正式榜": [], "暂排名": [], "未上榜": []}
     for p in people.values():
         n = len(p["points"])
@@ -370,7 +530,7 @@ def summaries(u):
         gd, tx = p["gd"], p["tx"]
         groups[group].append([group, None, p["name"], points, n, p["slots"]-n, target,
                               len(gd), sum(gd)/len(gd) if gd else None,
-                              len(tx), sum(tx)/len(tx) if tx else None, p["id"]])
+                              len(tx), sum(tx)/len(tx) if tx else None, p["id"], phase])
     rows = []
     for group, members in groups.items():
         members.sort(key=lambda r: -r[3])
@@ -390,7 +550,7 @@ def worksheets(u):
             ("组别", 14, "text"), ("排名", 9, "integer"), ("社员", 20, "text"), ("综合积分", 14, "decimal"),
             ("已计场次", 12, "integer"), ("占位待核", 12, "integer"), ("评奖场次", 12, "integer"),
             ("掼蛋场次", 12, "integer"), ("掼蛋场均", 12, "decimal"), ("德州场次", 12, "integer"),
-            ("德州场均", 12, "decimal"), ("社员编号", 23, "text")]),
+            ("德州场均", 12, "decimal"), ("社员编号", 23, "text"), ("本季状态", 14, "text")]),
         dict(name="个人比赛明细", rows=details, columns=[
             ("活动日期", 16, "date"), ("桌号", 9, "integer"), ("项目", 12, "text"), ("类型", 12, "text"),
             ("状态", 12, "text"), ("座位", 9, "integer"), ("社员", 20, "text"), ("表现分", 13, "decimal"),
@@ -398,7 +558,10 @@ def worksheets(u):
             ("上段余额", 12, "integer"), ("下段余额", 12, "integer"), ("净赢", 12, "integer"),
             ("记分员", 20, "text"), ("复核人", 20, "text"), ("比赛编号", 23, "text"), ("社员编号", 23, "text"),
             ("上段时长秒", 14, "integer"), ("上段首次出局秒", 18, "integer"),
-            ("下段时长秒", 14, "integer"), ("下段首次出局秒", 18, "integer")]),
+            ("下段时长秒", 14, "integer"), ("下段首次出局秒", 18, "integer"),
+            ("上段手数", 12, "integer"), ("上段最长等待分", 18, "integer"), ("上段漏大盲人数", 18, "integer"),
+            ("下段手数", 12, "integer"), ("下段最长等待分", 18, "integer"), ("下段漏大盲人数", 18, "integer"),
+            ("登记顺序", 12, "integer")]),
         dict(name="变更记录", rows=audit, columns=[
             ("比赛编号", 23, "text"), ("版本", 9, "integer"), ("时间", 30, "text"),
             ("操作", 17, "text"), ("署名", 20, "text"), ("复核人", 20, "text"), ("原因", 48, "text")])]

@@ -39,6 +39,7 @@ try{
   }else if(!servedLeague)credential=sessionStorage.getItem('sgs-login')||'';
 }catch {availableStorage=false;}
 const mobile=native?window.SGSDevice==='phone':credential.startsWith('table=');
+const canLocalArchive=()=>!mobile&&!servedLeague&&!isClub()&&(native||state?.localArchive===1);
 const token=credential.split('=')[1]||'';
 const pendingKey='sgs-last-'+(window.SGSPhoneID||token.slice(-12));
 if(mobile){
@@ -128,7 +129,7 @@ async function api(path,body,raw=false){
     if(!answer?.ok)throw Object.assign(new Error(answer?.error||'本机服务暂时无法使用。'),{status:answer?.status||503});
     return answer.data;
   }
-  const abort=new AbortController(), timeout=setTimeout(()=>abort.abort(),6400);
+  const abort=new AbortController(), timeout=setTimeout(()=>abort.abort(),path.startsWith('archive/')?60000:6400);
   const options={headers:{'X-SGS-Token':token},cache:'no-store',signal:abort.signal};
   if(body){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(body);}
   try{
@@ -441,7 +442,7 @@ function rules(first=T.first){
 }
 function termList(){
   show('切换学期','<div class="stack">'+state.terms.slice().reverse().map(t=>btn('selectTerm','<span>'+esc(t.name)+(t.demo?' <small>示例</small>':'')+'</span>'+icon(t.id===T.id?'check':'chevron-right'),'termItem',{id:t.id})).join('')+'</div>'+
-    '<div class="termTools">'+btn('manageTerm',icon('settings-2',16)+'管理当前学期','textBtn')+btn('showBin',icon('history',15)+'回收站'+(state.bin?.length?' · '+state.bin.length:''),'textBtn')+'</div>'+btn('newTerm',icon('plus')+'新建空白学期','dark wide')+(cloudAdmin()?btn('clubFiles',icon('shield-check')+'在线学期备份与恢复','textBtn wide'):native&&!isClub()?btn('archive',icon('shield-check')+'本机数据与备份','textBtn wide'):''));
+    '<div class="termTools">'+btn('manageTerm',icon('settings-2',16)+'管理当前学期','textBtn')+btn('showBin',icon('history',15)+'回收站'+(state.bin?.length?' · '+state.bin.length:''),'textBtn')+'</div>'+btn('newTerm',icon('plus')+'新建空白学期','dark wide')+(cloudAdmin()?btn('clubFiles',icon('shield-check')+'在线学期备份与恢复','textBtn wide'):canLocalArchive()?btn('archive',icon('shield-check')+'本机数据与备份','textBtn wide'):''));
 }
 function newTerm(){
   const month=Number(state.today.slice(5,7)),y=Number(state.today.slice(0,4));
@@ -793,6 +794,11 @@ dialog.addEventListener('submit',e=>{
 window.addEventListener('online',()=>refresh(true));
 window.addEventListener('offline',()=>{if(!native){connected=false;render();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+function downloadLocal(file,name){
+  const url=URL.createObjectURL(file),a=document.createElement('a');
+  try{a.href=url;a.download=name;document.body.append(a);a.click()}
+  finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}
+}
 async function exportXlsx(){
   if(isClub())return exportClubXlsx();
   try{
@@ -803,8 +809,6 @@ async function exportXlsx(){
       if(response.done)toast(chosen.unified?'已保存 Excel，含固定搭档与综合赛共六张表。':'已保存 Excel，含榜单、逐局记录和队伍名单。');
       return;
     }
-    const u=URL.createObjectURL(file),a=document.createElement('a');
-    a.href=u; a.download=name;
-    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),15000);
+    downloadLocal(file,name);
   }catch(e){explain(e.message);}
 }

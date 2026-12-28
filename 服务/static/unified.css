@@ -130,3 +130,35 @@
 .u-table-head .u-match-tabs .btn.dark:hover{filter:none;color:var(--mint)}
 .u-room .u-actions .btn{min-height:44px}
 .u-draw-grid select,.u-dialog input[type=date]{width:100%;max-width:100%}
+.u-stage,.u-unit,.u-seats{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.u-stage{border-radius:14px;border:1px solid var(--line);padding:15px 20px;background:var(--panel);justify-content:space-between;overflow-wrap:anywhere}
+.u-stage .u-tip{margin:4px 0 0}.u-stage>div{flex:1 1 320px}
+.u-tracker{padding:9px 14px;background:var(--fog);font-size:14px;margin-bottom:12px}
+.u-result{color:var(--mint);line-height:1.6;margin:18px 0;overflow-wrap:anywhere}
+.u-dialog [hidden]{display:none!important}
+.u-unit{align-items:end;margin-bottom:12px}
+.u-dialog .u-unit>label{margin:0;flex:1 1 150px}
+.u-unit .btn,.u-amount .btn{min-height:44px}
+.u-amount{min-width:0;display:flex;align-items:end;gap:5px}
+.u-amount label{flex:1;min-width:0;margin:0}
+.u-amount input,.u-unit select{width:100%}
+.u-amount .btn{min-width:36px;padding:6px;font-size:18px}
+.u-counter{background:var(--fog);border:1px solid var(--line);padding:12px 15px;border-radius:12px;margin-bottom:14px}
+.u-counter .u-heading{font-size:14px;margin:12px 0 0}
+.u-seats{align-items:stretch;gap:9px}
+.u-seats>div{flex:1 1 120px;border:1px solid var(--line);border-radius:12px;background:var(--fog);padding:13px}
+.u-seats small,.u-seats strong{display:block;overflow-wrap:anywhere}
+.u-seats small{color:var(--muted);margin-bottom:6px}
+.u-seats>div:first-child{color:var(--mint);border-color:var(--mint)}
+.u-dialog .u-picks+.u-actions{margin-top:14px}
+.u-draft{color:var(--muted);font-size:13px;line-height:1.55;display:flex;gap:10px;align-items:center;margin:8px 0 14px}
+.u-draft .btn{padding:6px 11px;min-width:80px}
+@media(max-width:540px){
+  .u-room>.u-switch:has([data-key=season]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .u-room>.u-switch:has([data-key=season])>.btn{padding-inline:3px}
+  .u-dialog .u-entry[data-unit=net]>.u-fields:not(.u-observations){grid-template-columns:1fr}
+  .u-unit .btn{font-size:13px;padding-inline:10px}
+  .u-tracker{padding:10px}.u-tracker .btn{flex:auto}
+  .u-seats>div{padding:10px;flex-basis:85px}
+  .u-stage:not(.u-tracker)>.btn{width:100%}
+}

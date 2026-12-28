@@ -13,7 +13,8 @@ const played = m => m.games.filter(valid);
 const MAX_BODY = 128 * 1024;
 const EDITS_PER_MINUTE = 360;
 const unifiedEditOps = ['uOpen','uDraw','uRound','uConfirm','uHold'];
-const unifiedOps = new Set([...unifiedEditOps,'uPlayers','uRename','uTarget','uResume','uCorrect','uVoid','uRestore','uPenalty']);
+const seasonOps = ['uReview','uSeal','uReopen'];
+const unifiedOps = new Set([...unifiedEditOps,...seasonOps,'uPlayers','uRename','uTarget','uResume','uCorrect','uVoid','uRestore','uPenalty']);
 const editOps = new Set([...unifiedEditOps,'teams','open','quickPair','round','add','batch','edit','void','restore','close']);
 const ownerOps = new Set([...editOps,...unifiedOps, 'members','newTerm','select','renameTerm','rule','restartTerm','archiveTerm',
   'rename','retire','replacePair','archiveTeam','archiveDesk','restoreItem','plan','reopen','move']);
@@ -422,15 +423,21 @@ function changeDesk(t,b,rev,scope) {
 // The individual league is opt-in. It never infers public aliases from private membership
 // or backfills scores from historical fixed-pair matches.
 function drawUnifiedTables(b,matches,roster) {
-  check(Array.isArray(b.gd)&&Array.isArray(b.tx)&&(b.gd.length||b.tx.length)&&b.gd.length%4===0&&
-    (!b.tx.length||int(b.tx.length,4,8)),'至少开一桌。掼蛋每桌 4 人，德州限一桌 4 至 8 人。');
-  const ids=[...b.gd,...b.tx];
+  check(Array.isArray(b.gd)&&Array.isArray(b.tx),'请核对参赛人员。');
+  const hasFlex=Object.hasOwn(b,'flex')||Object.hasOwn(b,'txSeats');
+  if(hasFlex)check(Array.isArray(b.flex)&&b.flex.length&&int(b.txSeats,b.tx.length,b.tx.length+b.flex.length),
+    '德州人数不符合自愿调剂范围。');
+  const flex=hasFlex?[...b.flex]:[],seats=hasFlex?b.txSeats:b.tx.length,ids=[...b.gd,...b.tx,...flex];
+  check(ids.length&&(ids.length-seats)%4===0&&(!seats||int(seats,4,8)),
+    '至少开一桌。掼蛋每桌 4 人，德州限一桌 4 至 8 人。');
   check(ids.every(id=>roster.has(id))&&new Set(ids).size===ids.length,'请核对参赛人员，同一人不可重复报名。');
   const busy=new Set(matches.filter(m=>m.day===b.day&&['open','submitted','hold'].includes(m.status)).map(m=>m.number));
   const free=Array.from({length:99},(_,i)=>i+1).filter(n=>!busy.has(n));
-  check(b.gd.length/4+Number(!!b.tx.length)<=free.length,'当日没有足够的空闲桌号。',409);
+  check((ids.length-seats)/4+Number(!!seats)<=free.length,'当日没有足够的空闲桌号。',409);
   // Shuffle the full pool before grouping, never the request retained for a retry.
-  const gd=[...b.gd],tx=[...b.tx],tables=[];
+  drawSeats(flex);
+  const split=seats-b.tx.length;
+  const gd=b.gd.concat(flex.slice(split)),tx=b.tx.concat(flex.slice(0,split)),tables=[];
   drawSeats(gd);drawSeats(tx);
   function add(game,players){
     tables.push({game,players,official:true,number:free[tables.length],day:b.day,minutes:b.minutes,slow:b.slow,by:b.by});
@@ -453,6 +460,56 @@ function drawSeats(ids) {
     const j=draw[0]%(i+1);
     [ids[i],ids[j]]=[ids[j],ids[i]];
   }
+}
+function unifiedRotation(matches) {
+  const pairs=new Map(),partner=new Map(),firsts=new Map(),previous=new Map();
+  const pair=(a,b)=>a<b?a+b:b+a;
+  const groupOf=ids=>[...ids].sort().join('/');
+  const increment=(map,k)=>map.set(k,(map.get(k)||0)+1);
+  for(const m of matches){
+    if(!m.official||m.status==='void')continue;
+    const ids=m.players;
+    if(m.game==='gd'){
+      for(const [a,b] of [ids.slice(0,2),ids.slice(2)]){
+        increment(pairs,pair(a,b));
+        partner.set(a,b);partner.set(b,a);
+      }
+    }else{
+      const group=groupOf(ids);
+      increment(firsts,group+':'+ids[0]);
+      previous.set(group,ids[0]);
+    }
+  }
+  // Keep random table membership. Minimize repeated partnerships within each table.
+  const repeat=(a,b)=>Number(partner.get(a)===b||partner.get(b)===a);
+  function weigh(ids){
+    const [a,b,c,d]=ids,x=pairs.get(pair(a,b))||0,y=pairs.get(pair(c,d))||0;
+    return {ids,peak:Math.max(x,y),sum:x+y,same:repeat(a,b)+repeat(c,d)};
+  }
+  const compare=(x,y)=>x.peak-y.peak||x.sum-y.sum||x.same-y.same;
+  return m=>{
+    const ids=m.players;
+    if(m.game==='gd'){
+      const [a,b,c,d]=ids;
+      const options=[ids,[a,c,b,d],[a,d,b,c]].map(weigh).sort(compare);
+      if(compare(options[0],options[2])!==0){
+        const best=options.filter(x=>compare(x,options[0])===0);
+        drawSeats(best);
+        m.players=best[0].ids;
+      }
+    }else{
+      const group=groupOf(ids);
+      if(!previous.has(group))return;
+      const count=p=>firsts.get(group+':'+p)||0;
+      const least=Math.min(...ids.map(count));
+      const candidates=ids.filter(p=>count(p)===least);
+      const best=candidates.length===1?candidates:candidates.filter(p=>p!==previous.get(group));
+      // Choosing the next eligible seat by rotating the table would bias the small blind.
+      drawSeats(best);
+      const i=ids.indexOf(best[0]);
+      [ids[0],ids[i]]=[ids[i],ids[0]];
+    }
+  };
 }
 function unifiedMatch(b,roster,id,started,shuffle,sequence) {
   const {number,game,official,minutes,slow}=b;
@@ -506,7 +563,9 @@ function unifiedSlots(matches) {
 }
 function unifiedAdvance(m,b,at) {
   check(m.version===b.version,'本桌记录已有变化，请刷新核对。',409);
-  check(m.log.length<200,'本桌记录已达上限，请联系负责人。',409);
+  // A legacy full log can still finish: resume, at most four rounds, confirm.
+  check(m.log.length<200||(['open','submitted','hold'].includes(m.status)&&
+    ['uResume','uRound','uConfirm','uVoid'].includes(b.op)),'已达操作上限，只能完成本桌或双人作废。',409);
   const {op}=b,by=label(b.by,16),limit=m.game==='gd'?4:2;
   const {status,rounds,signer,reviewer,penalties}=m;
   const entry={at,op,by,reason:''};
@@ -562,9 +621,41 @@ function unifiedAdvance(m,b,at) {
   }
   m.version++;m.log.push(entry);
 }
-function changeUnified(t,b,rev) {
+function unifiedReviewable(matches,at) {
+  check(matches.every(m=>m.status==='confirmed'||m.status==='void'),
+    '请先处理所有进行中、待复核和冻结的比赛，交流赛也需结清。',409);
+  check(matches.some(m=>m.official&&m.status==='confirmed'),'至少确认一桌正式赛后才能公示。',409);
+  check(matches.every(m=>m.log.every(e=>e.at<=at)),'比赛记录晚于公示时间，请检查主机时间。',409);
+}
+function unifiedSeasonEntry(b,previous,at,through) {
+  const {op}=b;
+  check(!previous||previous.at<=at&&previous.through<=through,'公示时间或场次顺序有误。');
+  if(op==='uReview'){
+    check(!previous||previous.op==='uReopen','本季已进入公示或封榜。',409);
+  }else{
+    check(op==='uReopen'||op==='uSeal','请核对期末操作。');
+    check(['uReview','uSeal'].includes(previous?.op)&&through===previous.through,'请先公示本季榜单。',409);
+    if(op==='uSeal'){
+      check(previous.op==='uReview','本季已封榜。',409);
+      check(Date.parse(at)-Date.parse(previous.at)>=48*3600000,'公示满 48 小时才能封榜。',409);
+    }
+  }
+  const by=label(b.by,16),reviewer=op==='uReview'?'':label(b.reviewer,16);
+  check(key(by)!==key(reviewer),'请另一位负责人复核并署名。');
+  return {op,at,through,by,reviewer,reason:op==='uReopen'?label(b.reason,100):''};
+}
+function changeUnified(t,b,rev,scope) {
   const u=t.unified??={schema:1,target:8,players:[],matches:[]};
-  if(['uPlayers','uRename','uTarget','uOpen','uDraw'].includes(b.op))current(rev,b);
+  const previous=u.season?.at(-1),at=now();
+  if(seasonOps.includes(b.op)||['uPlayers','uRename','uTarget','uOpen','uDraw'].includes(b.op))current(rev,b);
+  check(!previous||previous.at<=at,'主机时间早于期末操作，请校准时间后重试。',409);
+  if(seasonOps.includes(b.op)){
+    if(b.op==='uReview')unifiedReviewable(u.matches,at);
+    const entry=unifiedSeasonEntry(b,previous,at,u.matches.length);
+    (u.season??=[]).push(entry);
+    return;
+  }
+  check(!previous||previous.op==='uReopen','本季正在公示或已封榜，请先由管理员重开。',409);
   if(b.op==='uTarget'){
     check(int(b.target,4,12),'正式榜要求 4 至 12 场。');
     check(!u.matches.some(m=>m.official),'已登记正式赛，本学期不能再调整场数。',409);
@@ -582,14 +673,21 @@ function changeUnified(t,b,rev) {
       const roster=new Set(u.players.map(p=>p.id));
       const tables=b.op==='uDraw'?drawUnifiedTables(b,u.matches,roster):[b];
       check(u.matches.length+tables.length<=1000,'本学期个人赛记录已满，请新建学期。');
-      const ids=new Set(u.matches.map(m=>m.id)),started=now();
+      const ids=new Set(u.matches.map(m=>m.id)),today=at.slice(0,10);
+      check(activityDay(b.day)<=today,'活动日期不能晚于北京时间今天。');
+      if(scope==='editor'&&(b.op==='uDraw'||b.official===true)){
+        check(b.day===today,'记分员只能开今天的正式赛。补录请联系管理员。',403);
+      }
+      const arrange=unifiedRotation(u.matches);
       for(const table of tables){
         const id=uid();
         check(!ids.has(id),'比赛编号分配失败，请重新提交。',409);
         ids.add(id);
-        u.matches.push(unifiedMatch(table,roster,id,started,b.op==='uOpen',u.matches.length+1));
+        const m=unifiedMatch(table,roster,id,at,b.op==='uOpen',u.matches.length+1);
+        if(m.official)arrange(m);
+        u.matches.push(m);
       }
-    }else unifiedAdvance(get(u.matches,b.match),b,now());
+    }else unifiedAdvance(get(u.matches,b.match),b,at);
     unifiedSlots(u.matches);
   }
 }
@@ -609,7 +707,7 @@ async function change(db,book,b,scope) {
     if(op==='uHold'&&scope!=='owner'&&t.unified?.matches.find(m=>m.id===b.match)?.status==='confirmed'){
       throw new Refusal('只有管理员可以冻结已确认的比赛。',403);
     }
-    changeUnified(t,b,rev);
+    changeUnified(t,b,rev,scope);
   }
   else if (op==='newTerm') {
     const name=label(b.name,32);
@@ -715,6 +813,10 @@ function view(book,scope) {
   if (book.unchanged) return book;
   const {_bin=[],_order,...term}=book.term;
   if(scope!=='owner')delete term.members;
+  if(scope!=='owner'&&term.unified?.season){
+    const season=term.unified.season.slice(-1).map(({op,at,through})=>({op,at,through}));
+    term.unified={...term.unified,season};
+  }
   if(scope==='viewer'&&term.unified){
     const u=term.unified,seen=new Set(u.matches.flatMap(m=>m.players));
     term.unified={...u,players:u.players.filter(p=>seen.has(p.id)),
@@ -723,7 +825,7 @@ function view(book,scope) {
   const bin=scope==='owner' ? [...book.catalog.archived,..._bin]
     .map(({id,kind,name,when,games,individual})=>({id,kind,name,when,games,...(individual!=null?{individual}:{})}))
     .reverse().sort((a,b)=>b.when.localeCompare(a.when)) : [];
-  return {role:scope,unifiedVersion:1,today:today(),...(term.unified?{serverTime:now()}:{}),
+  return {role:scope,unifiedVersion:1,unifiedSeasonVersion:1,today:today(),...(term.unified?{serverTime:now()}:{}),
     rev:book.rev,selected:book.selected,term,terms:book.catalog.terms,
     standings:standings(term),bin,ruleLocked:ruleLocked(book.term),warning:'',lan:''};
 }

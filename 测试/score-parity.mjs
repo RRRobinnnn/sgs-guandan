@@ -15,6 +15,90 @@ const random=seed=>n=>(seed=48271*seed%2147483647)%n;
 const outcomes=['A2','B2','A3','B3','A4','B4'];
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,JSON.stringify({a,b}));
 
+test('every choice of up to 30 members has exactly the feasible splits, without moving fixed choices',()=>{
+  let cases=0;
+  for(let g=0;g<=30;g++)for(let t=0;t<=30-g;t++)for(let f=0;f<=30-g-t;f++){
+    const possible=[];
+    for(let j=0;j<=f;j++){
+      const desks=(g+f-j)/4,poker=t+j;
+      if(Number.isInteger(desks)&&(desks||poker)&&(!poker||poker>=4&&poker<=8))possible.push(poker);
+    }
+    assert.deepEqual([...S.txOptions(g,t,f)],possible);
+    cases++;
+  }
+  assert.equal(cases,5456);
+});
+
+test('blind positions, eliminations, heads up and mid-session restart for all surviving seat subsets',()=>{
+  for(let n=4;n<=8;n++){
+    const seats=Array.from({length:n},(_,i)=>i);
+    for(const first of seats){
+      assert.equal(S.blinds(n,first,Array.from({length:n},()=>[])).missed,0);
+      for(let mask=0;mask<2**n-1;mask++){
+        const out=seats.filter(i=>mask>>i&1),remaining=seats.filter(i=>!out.includes(i));
+        const next=S.blinds(n,first,[out]);
+        assert.equal(next.missed,remaining.filter(i=>i!==first).length);
+        assert.equal(next.nextFirst,(first+1)%n);
+        const order=[...remaining.filter(i=>i>first),...remaining.filter(i=>i<=first)];
+        assert.equal(next.big,order.length>1?order[0]:null);
+        assert.equal(next.small,order.length>1?order.at(-1):null);
+        assert.equal(next.dealer,order.length>2?order.at(-2):next.small);
+      }
+    }
+    assert.throws(()=>S.blinds(n,0,[seats]));
+    assert.throws(()=>S.blinds(n,0,[[0],[0]]));
+    assert.throws(()=>S.blinds(n,0,[[1,1]]));
+    assert.throws(()=>S.blinds(n,0,[[n]]));
+    assert.throws(()=>S.blinds(n,0,[seats.slice(1),[]]));
+    for(let i=0;i<=n*400;i+=10){
+      const amounts=[i,n*400-i,...Array(n-2).fill(0)];
+      assert.deepEqual([...S.readChips(amounts.map(x=>x-400),n,true)],amounts);
+      assert.deepEqual([...S.readChips(amounts,n)],amounts);
+    }
+  }
+  for(const r of [[-410,410,0,0],[5,-5,0,0],[10,-20,0,0],[0,NaN,0,0]])
+    assert.throws(()=>S.readChips(r,4,true));
+});
+
+test('season status uses 48 hours in Beijing, with a fresh clock after reopening',()=>{
+  const u={season:[]},add=(op,at)=>{u.season.push({op,at});return S.phase(u)};
+  assert.equal(S.phase(u).title,'进行中');
+  assert.equal(add('uReview','2028-02-28T18:23:45+08:00').due,Date.parse('2028-03-01T10:23:45Z'));
+  assert.equal(add('uSeal','2028-03-01T18:23:45+08:00').title,'已封榜');
+  assert.equal(add('uReopen','2028-03-03T18:23:45+08:00').locked,false);
+  assert.equal(add('uReview','2028-03-03T18:24:45+08:00').due,Date.parse('2028-03-05T10:24:45Z'));
+});
+
+test('calibration is weighted per seat, keeps whole dates separate and cannot alter any scores',()=>{
+  const players=Array.from({length:8},(_,i)=>'p'+i),matches=[];
+  const gd=(day,rounds)=>({game:'gd',official:true,status:'confirmed',day,rounds,players:players.slice(0,4),penalties:[]});
+  const tx=(day,n,d)=>({game:'tx',official:true,status:'confirmed',day,players:players.slice(0,n),penalties:[],
+    rounds:[{chips:[400+d,400-d,...Array(n-2).fill(400)]},{chips:Array(n).fill(400)}]});
+  for(let j=1;j<=30;j++){
+    const day='2026-10-'+String(j).padStart(2,'0');
+    matches.push(gd(day,['A2','A4','B2','A3']),tx(day,j<=20?4:8,100));
+  }
+  const before=JSON.stringify(matches),u={matches:matches.slice().reverse()};
+  const check=()=>S.diagnostics(u);
+  const r=check(),early=Math.SQRT1_2*28*100/110;
+  close(r.full.gd,10);
+  close(r.full.tx,Math.sqrt((40*(28*100/110)**2+20*40**2)/160));
+  close(r.factor,10/r.full.tx);
+  assert.equal(r.validation.day,'2026-10-20');close(r.validation.k,10/early);
+  close(r.validation.before,10);close(r.validation.after,Math.abs(10-20*10/early));
+  assert.equal(JSON.stringify(matches),before);
+  u.matches.push({...gd('2026-10-31',Array(4).fill('B2')),penalties:['p1']},
+    {...tx('2026-10-31',8,0),status:'hold'},{...tx('2026-10-31',8,0),official:false});
+  assert.deepEqual(r,check());
+  for(const m of u.matches)if(m.game==='gd'&&m.day>'2026-10-20')m.rounds=Array(4).fill('A2');
+  close(check().validation.k,r.validation.k);
+  assert.notEqual(check().factor,r.factor);
+  for(const m of u.matches)m.day='2026-10-01';
+  assert.equal(check().validation,null);
+  for(const m of u.matches)if(m.game==='tx')m.rounds=tx(m.day,m.players.length,0).rounds;
+  assert.equal(check().factor,null);
+});
+
 test('all 1,296 four-hand Guandan records have the expected distribution',()=>{
   const samples=[];
   for(let i=0;i<1296;i++){
@@ -91,6 +175,33 @@ test('a held early match cannot be replaced by a better later match, ties and pe
   matches[0].penalties=[];matches[4].official=false;
   assert.equal(board().people.get('a').n,3);
 });
+test('a full legacy log can finish or be voided, but no further cycles can be replayed',()=>{
+  const ids=Array.from({length:4},(_,i)=>String(i+1).padStart(16,'0')),day='2026-12-11',at=day+'T12:00:00+08:00';
+  const players=ids.map((id,i)=>({id,name:'席位'+i}));
+  const m=unifiedMatch({day,number:1,game:'gd',players:ids,official:true,minutes:35,slow:false,by:'甲'},
+    new Set(ids),'1000000000000000',at,false,1);
+  const act=(op,b={},match=m)=>unifiedAdvance(match,{op,version:match.version,by:'甲',reason:'核对',...b},at);
+  const replay=match=>snapshotUnified(structuredClone({schema:1,target:8,players,matches:[match]})).matches[0];
+  for(let i=0;i<198;i++)act('uCorrect',{rounds:[]});
+  act('uHold');
+  assert.equal(replay(m).version,200);
+  assert.throws(()=>act('uCorrect',{rounds:[]}),/上限/);
+  const alt=structuredClone(m);
+  act('uVoid',{reviewer:'乙',penalties:[]},alt);
+  assert.equal(replay(alt).status,'void');
+  assert.throws(()=>act('uRestore',{},alt),/上限/);
+  act('uResume');
+  assert.throws(()=>act('uHold'),/上限/);
+  const bad=structuredClone(m);
+  bad.log.push(structuredClone(m.log[199]));bad.version++;bad.status='hold';
+  assert.throws(()=>replay(bad));
+  for(const round of ['A2','B3','A4','B2'])act('uRound',{round});
+  assert.throws(()=>act('uConfirm'),/另一位/);
+  act('uConfirm',{by:'乙'});
+  assert.equal(replay(m).version,206);
+  assert.equal(m.status,'confirmed');
+  assert.throws(()=>act('uVoid',{reviewer:'乙',penalties:[]}),/上限/);
+});
 test('9 seasons, 1,260 matches, every ranking, raw result, time and audit cell agrees between JS and Python',t=>{
   const next=random(113085),id=i=>i.toString(16).padStart(16,'0');
   const players=Array.from({length:50},(_,i)=>({id:id(i),name:'测试席'+i}));
@@ -132,8 +243,8 @@ test('9 seasons, 1,260 matches, every ranking, raw result, time and audit cell a
       u.matches.push(m);
     }
     const restored=snapshotUnified(JSON.parse(JSON.stringify(u)));
-    const {rows,details,audit}=S.board(restored);
-    const summary=rows.map(p=>[p.group,p.rank,p.name,p.score,p.n,p.pending,u.target,p.gd.length,S.mean(p.gd),p.tx.length,S.mean(p.tx),p.id]);
+    const {rows,details,audit,stage}=S.board(restored);
+    const summary=rows.map(p=>[p.group,p.rank,p.name,p.score,p.n,p.pending,u.target,p.gd.length,S.mean(p.gd),p.tx.length,S.mean(p.tx),p.id,stage]);
     seasons.push([u,[summary,details,audit]]);
   }
   const script=fileURLToPath(new URL('score-parity.py',import.meta.url));

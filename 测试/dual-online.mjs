@@ -105,10 +105,13 @@ try{
   assert.equal(await e.evaluate(()=>T.unified.players.length),16);
   await hit(e,'draw');
   const select=e.locator('dialog[open] select[data-seat]');
+  assert.equal(await field(e,'day').getAttribute('readonly')!==null,true);
   for(let i=0;i<14;i++)await select.nth(i).selectOption(i<8?'gd':'tx');
   await select.nth(0).selectOption('');
   assert.equal(await submit(e).isDisabled(),true);
   await select.nth(0).selectOption('gd');await field(e,'by').fill('排桌员');
+  await select.nth(0).selectOption('flex');
+  assert.match(await e.locator('#uSelection').innerText(),/调剂者中 0 人打德州，1 人打掼蛋/);
   e.drop='uDraw';await save(e);
   await click(e,'clubRepeat');await idle(e);
   const batch=writes.filter(x=>x.op==='uDraw');
@@ -180,6 +183,9 @@ try{
     'assert a.worksheets[3].max_row==18 and v.worksheets[3].max_row==16',
     'assert a.worksheets[5].max_row>10 and v.worksheets[5].max_row==2',
     'assert a.worksheets[4]["S11"].value==780 and a.worksheets[4]["T11"].value==60',
+    'assert a.worksheets[4].max_column==29 and v.worksheets[4].max_column==29',
+    'assert [cell.value for cell in a.worksheets[4]["W11:AC11"][0]]==[7,12,1,5,0,0,3]',
+    'assert a.worksheets[3]["M3"].value=="进行中" and v.worksheets[3]["M3"].value=="进行中"',
     'assert all(x is None for row in list(v.worksheets[4].values)[2:] for x in row[14:16])',
     'assert all(r[3] is not None for r in list(a.worksheets[3].values)[2:])'
   ].join('\n'),fa,fv]);
@@ -205,6 +211,47 @@ try{
   await click(bin,'restoreAsk');await save(a);
   await a.waitForFunction(()=>T.unified?.matches.length===3);
   assert.deepEqual(await a.evaluate(()=>T.unified),restored);
+  await section(a,'season');
+  assert.ok(await a.locator('[data-action=un-uReview]').isDisabled());
+  await section(a,'tables');
+  for(const code of ['A4','B3','A3','B4']){await record(a,code);await save(a)}
+  await hit(a,'confirm');await field(a,'by').fill('第二位裁判');await save(a);
+  await section(a,'season');await hit(a,'uReview');
+  await field(a,'by').fill('公示经办');await save(a);
+  assert.ok(await a.locator('[data-action=un-uSeal]').isDisabled());
+  for(const q of [e,v]){
+    await sync(q);await section(q,'season');
+    assert.equal(await q.locator('[data-action=un-uSeal],[data-action=un-uReopen]').count(),0);
+    assert.equal(await q.evaluate(()=>JSON.stringify(T).includes('公示经办')),false);
+    assert.equal(await q.evaluate(()=>T.unified.season.at(-1).op),'uReview');
+    await section(q,'tables');
+    assert.equal(await q.locator('[data-action=un-open]').count(),0);
+  }
+  // Advance only this process's synthetic service clock. The client still uses its actual clock.
+  const originalNow=Date.now;
+  try{
+    Date.now=()=>originalNow()+48*3600000+1000;
+    await sync(a);
+    await a.locator('[data-action=un-uSeal]:enabled').waitFor();
+    await hit(a,'uSeal');await field(a,'by').fill('公示经办');await field(a,'reviewer').fill('封榜见证');await save(a);
+    for(const q of [a,e,v]){
+      await sync(q);
+      assert.equal(await q.evaluate(()=>T.unified.season.at(-1).op),'uSeal');
+      assert.equal(await q.evaluate(()=>JSON.stringify(T).includes('封榜见证')),q===a);
+    }
+    const ownerFile=await download(a,'sealed-owner'),viewerFile=await download(v,'sealed-viewer');
+    execFileSync(process.env.SGS_QA_PY||'python3',['-IB','-c',[
+      'import sys,openpyxl','a,v=[openpyxl.load_workbook(f) for f in sys.argv[1:]]',
+      'assert a.worksheets[3]["M3"].value==v.worksheets[3]["M3"].value=="已封榜"',
+      'assert list(a.worksheets[5].values)[-1][3:6]==("uSeal","公示经办","封榜见证")',
+      'assert v.worksheets[5].max_row==2'
+    ].join('\n'),ownerFile,viewerFile]);
+    await hit(a,'uReopen');await field(a,'by').fill('核查甲');await field(a,'reviewer').fill('核查乙');
+    await field(a,'reason').fill('核查公开榜单');await save(a);
+    await hit(a,'uReview');await field(a,'by').fill('核查甲');await save(a);
+    assert.ok(await a.locator('[data-action=un-uSeal]').isDisabled());
+  }finally{Date.now=originalNow}
+  console.log('PASS voluntary draw, editor date, public review, 48-hour host clock, double seal, redacted workbook, reopening and restart of the appeal window');
   assert.deepEqual(errors,[]);
   console.log('PASS hosted 3 roles, legacy fallback, 14-seat draw, lost receipt, two simultaneous games, timer, stale write, masked AI, viewer Excel, restore');
 }finally{

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src data:; style-src 'sha256-DEY/YTu0wI73ByS9+HooAngRbOjP0T0nL/XpBqOLwnI='; script-src 'sha256-giKmBFsH8aJLF1FqNmVv19aW1q2u2z5mXVHxqRIz9Lo='"><meta name="theme-color" content="#111f1a"><title>SGS 掼蛋联赛 · 离线核账</title><style>*{box-sizing:border-box}body{margin:0;background:#101e1a;color:#f7f5e9;font:16px/1.66 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}button,input{font:inherit}main,header{max-width:1000px;margin:auto;padding:0 32px}header,.line{display:flex;align-items:center;justify-content:space-between;gap:16px}header{padding-block:24px;color:#b3c8bb;font-size:14px}header b{color:#e9efe7;font-size:18px;letter-spacing:.06em}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,5vw,53px);line-height:1.2;letter-spacing:-.04em;font-weight:630;margin-bottom:14px}p{max-width:750px;color:#b3c8bb}.kicker{color:#ebc284;font-size:13px;letter-spacing:.18em;font-weight:650;margin:24px 0 10px}.files{margin:34px 0 18px;display:grid;grid-template-columns:1fr 1fr;gap:16px}.files section{padding:23px;border:1px solid #385249;border-radius:16px;background:#172a23;display:flex;align-items:flex-start;flex-direction:column;gap:8px;min-width:0}.files section>div{color:#c5d2c6;font-size:15px;overflow-wrap:anywhere;flex:1 0 auto}.files b{font-size:18px}.files b i{color:#efc58b;font-style:normal;margin-right:10px}.files section .message{color:#f7c499}button{cursor:pointer;border:1px solid transparent;background:#e5ebd9;color:#142a22;border-radius:9px;padding:10px 16px;font-size:15px;font-weight:650;line-height:1.5;min-height:46px;margin-top:12px}button:hover{background:#fff}button:disabled{opacity:.52;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #ffc77c;outline-offset:4px}button#erase{background:none;border:1px solid #567667;color:#d6e6d7;margin:0;padding:7px 12px;white-space:nowrap}#erase:hover{background:#274939}label{display:flex;align-items:center;gap:6px;color:#d6e6d7;font-size:15px}input[type=checkbox]{width:18px;height:18px;accent-color:#c9dcc4}#empty,#results{margin:26px 0 16px;border-radius:16px;padding:28px;background:#f7f6ee;color:#213b30}#empty p,#results p,#matches{color:#54675b;font-size:15px}h2{font-size:21px;margin:0 0 8px}#name{overflow-wrap:anywhere}#count{font-size:clamp(18px,3.3vw,29px);font-weight:650;margin:6px 0}#matches{margin:10px 0 6px;padding-left:1.4em}#status{font-weight:670;font-size:17px;margin:18px 0 10px;background:#e4eade;color:#335a47;padding:14px;border-radius:9px}#status.warn{background:#f3dfca;color:#7a3812}table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:right;padding:11px 4px;border-bottom:1px solid #dcded5;white-space:nowrap}td:nth-child(2),th:nth-child(2){text-align:left;padding-left:18px;white-space:normal;overflow-wrap:anywhere}th{color:#657369;font-size:13px}th:first-child,td:first-child{text-align:left}td:last-child{font-weight:700}footer{padding:4px 0 50px;color:#9bb3a4;font-size:13px}ul:empty{display:none}@media(max-width:650px){main,header{padding-inline:16px}.files{grid-template-columns:1fr;margin:20px 0;gap:12px}.files section{padding:16px}.files button{width:100%;margin-top:5px}#empty,#results{padding:16px}header{padding-block:16px}.kicker{margin-top:14px}header b{font-size:15px}table{font-size:13px}td:nth-child(2),th:nth-child(2){padding-left:5px}label{font-size:14px}th,td{padding-inline:2px}.line{gap:8px}}@media print{body{background:white;color:#111}header,.kicker,h1,main>p,.files,.line,#empty,footer{display:none}#results{padding:0;background:white}tr{break-inside:avoid}}</style></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src data:; style-src 'sha256-DEY/YTu0wI73ByS9+HooAngRbOjP0T0nL/XpBqOLwnI='; script-src 'sha256-Q3FPas4JuRTl4MD0XUwFTYEIRjWze7tJ8PcLrF3/4LQ='"><meta name="theme-color" content="#111f1a"><title>SGS 掼蛋联赛 · 离线核账</title><style>*{box-sizing:border-box}body{margin:0;background:#101e1a;color:#f7f5e9;font:16px/1.66 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}button,input{font:inherit}main,header{max-width:1000px;margin:auto;padding:0 32px}header,.line{display:flex;align-items:center;justify-content:space-between;gap:16px}header{padding-block:24px;color:#b3c8bb;font-size:14px}header b{color:#e9efe7;font-size:18px;letter-spacing:.06em}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,5vw,53px);line-height:1.2;letter-spacing:-.04em;font-weight:630;margin-bottom:14px}p{max-width:750px;color:#b3c8bb}.kicker{color:#ebc284;font-size:13px;letter-spacing:.18em;font-weight:650;margin:24px 0 10px}.files{margin:34px 0 18px;display:grid;grid-template-columns:1fr 1fr;gap:16px}.files section{padding:23px;border:1px solid #385249;border-radius:16px;background:#172a23;display:flex;align-items:flex-start;flex-direction:column;gap:8px;min-width:0}.files section>div{color:#c5d2c6;font-size:15px;overflow-wrap:anywhere;flex:1 0 auto}.files b{font-size:18px}.files b i{color:#efc58b;font-style:normal;margin-right:10px}.files section .message{color:#f7c499}button{cursor:pointer;border:1px solid transparent;background:#e5ebd9;color:#142a22;border-radius:9px;padding:10px 16px;font-size:15px;font-weight:650;line-height:1.5;min-height:46px;margin-top:12px}button:hover{background:#fff}button:disabled{opacity:.52;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #ffc77c;outline-offset:4px}button#erase{background:none;border:1px solid #567667;color:#d6e6d7;margin:0;padding:7px 12px;white-space:nowrap}#erase:hover{background:#274939}label{display:flex;align-items:center;gap:6px;color:#d6e6d7;font-size:15px}input[type=checkbox]{width:18px;height:18px;accent-color:#c9dcc4}#empty,#results{margin:26px 0 16px;border-radius:16px;padding:28px;background:#f7f6ee;color:#213b30}#empty p,#results p,#matches{color:#54675b;font-size:15px}h2{font-size:21px;margin:0 0 8px}#name{overflow-wrap:anywhere}#count{font-size:clamp(18px,3.3vw,29px);font-weight:650;margin:6px 0}#matches{margin:10px 0 6px;padding-left:1.4em}#status{font-weight:670;font-size:17px;margin:18px 0 10px;background:#e4eade;color:#335a47;padding:14px;border-radius:9px}#status.warn{background:#f3dfca;color:#7a3812}table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:right;padding:11px 4px;border-bottom:1px solid #dcded5;white-space:nowrap}td:nth-child(2),th:nth-child(2){text-align:left;padding-left:18px;white-space:normal;overflow-wrap:anywhere}th{color:#657369;font-size:13px}th:first-child,td:first-child{text-align:left}td:last-child{font-weight:700}footer{padding:4px 0 50px;color:#9bb3a4;font-size:13px}ul:empty{display:none}@media(max-width:650px){main,header{padding-inline:16px}.files{grid-template-columns:1fr;margin:20px 0;gap:12px}.files section{padding:16px}.files button{width:100%;margin-top:5px}#empty,#results{padding:16px}header{padding-block:16px}.kicker{margin-top:14px}header b{font-size:15px}table{font-size:13px}td:nth-child(2),th:nth-child(2){padding-left:5px}label{font-size:14px}th,td{padding-inline:2px}.line{gap:8px}}@media print{body{background:white;color:#111}header,.kicker,h1,main>p,.files,.line,#empty,footer{display:none}#results{padding:0;background:white}tr{break-inside:avoid}}</style></head>
 <body><header><b>SGS　策略博弈社</b><span>离线核账　/　2.0</span></header>
 <main><div class="kicker">学期积分册</div><h1>核对迁移前后的成绩</h1>
 <p>选择原备份即可重算掼蛋队伍榜与个人综合榜。恢复后，再选新站导出的 JSON，逐桌核对比赛和变更记录。文件只在当前页面读取，不上传、不写入联赛。</p>
@@ -144,6 +144,56 @@ function drawSeats(ids) {
     [ids[i],ids[j]]=[ids[j],ids[i]];
   }
 }
+function unifiedRotation(matches) {
+  const pairs=new Map(),partner=new Map(),firsts=new Map(),previous=new Map();
+  const pair=(a,b)=>a<b?a+b:b+a;
+  const groupOf=ids=>[...ids].sort().join('/');
+  const increment=(map,k)=>map.set(k,(map.get(k)||0)+1);
+  for(const m of matches){
+    if(!m.official||m.status==='void')continue;
+    const ids=m.players;
+    if(m.game==='gd'){
+      for(const [a,b] of [ids.slice(0,2),ids.slice(2)]){
+        increment(pairs,pair(a,b));
+        partner.set(a,b);partner.set(b,a);
+      }
+    }else{
+      const group=groupOf(ids);
+      increment(firsts,group+':'+ids[0]);
+      previous.set(group,ids[0]);
+    }
+  }
+  // Keep random table membership. Minimize repeated partnerships within each table.
+  const repeat=(a,b)=>Number(partner.get(a)===b||partner.get(b)===a);
+  function weigh(ids){
+    const [a,b,c,d]=ids,x=pairs.get(pair(a,b))||0,y=pairs.get(pair(c,d))||0;
+    return {ids,peak:Math.max(x,y),sum:x+y,same:repeat(a,b)+repeat(c,d)};
+  }
+  const compare=(x,y)=>x.peak-y.peak||x.sum-y.sum||x.same-y.same;
+  return m=>{
+    const ids=m.players;
+    if(m.game==='gd'){
+      const [a,b,c,d]=ids;
+      const options=[ids,[a,c,b,d],[a,d,b,c]].map(weigh).sort(compare);
+      if(compare(options[0],options[2])!==0){
+        const best=options.filter(x=>compare(x,options[0])===0);
+        drawSeats(best);
+        m.players=best[0].ids;
+      }
+    }else{
+      const group=groupOf(ids);
+      if(!previous.has(group))return;
+      const count=p=>firsts.get(group+':'+p)||0;
+      const least=Math.min(...ids.map(count));
+      const candidates=ids.filter(p=>count(p)===least);
+      const best=candidates.length===1?candidates:candidates.filter(p=>p!==previous.get(group));
+      // Choosing the next eligible seat by rotating the table would bias the small blind.
+      drawSeats(best);
+      const i=ids.indexOf(best[0]);
+      [ids[0],ids[i]]=[ids[i],ids[0]];
+    }
+  };
+}
 function unifiedMatch(b,roster,id,started,shuffle,sequence) {
   const {number,game,official,minutes,slow}=b;
   const day=activityDay(b.day),players=unifiedSeats(b.players,game,roster),by=label(b.by,16);
@@ -196,7 +246,9 @@ function unifiedSlots(matches) {
 }
 function unifiedAdvance(m,b,at) {
   check(m.version===b.version,'本桌记录已有变化，请刷新核对。',409);
-  check(m.log.length<200,'本桌记录已达上限，请联系负责人。',409);
+  // A legacy full log can still finish: resume, at most four rounds, confirm.
+  check(m.log.length<200||(['open','submitted','hold'].includes(m.status)&&
+    ['uResume','uRound','uConfirm','uVoid'].includes(b.op)),'已达操作上限，只能完成本桌或双人作废。',409);
   const {op}=b,by=label(b.by,16),limit=m.game==='gd'?4:2;
   const {status,rounds,signer,reviewer,penalties}=m;
   const entry={at,op,by,reason:''};
@@ -252,6 +304,29 @@ function unifiedAdvance(m,b,at) {
   }
   m.version++;m.log.push(entry);
 }
+function unifiedReviewable(matches,at) {
+  check(matches.every(m=>m.status==='confirmed'||m.status==='void'),
+    '请先处理所有进行中、待复核和冻结的比赛，交流赛也需结清。',409);
+  check(matches.some(m=>m.official&&m.status==='confirmed'),'至少确认一桌正式赛后才能公示。',409);
+  check(matches.every(m=>m.log.every(e=>e.at<=at)),'比赛记录晚于公示时间，请检查主机时间。',409);
+}
+function unifiedSeasonEntry(b,previous,at,through) {
+  const {op}=b;
+  check(!previous||previous.at<=at&&previous.through<=through,'公示时间或场次顺序有误。');
+  if(op==='uReview'){
+    check(!previous||previous.op==='uReopen','本季已进入公示或封榜。',409);
+  }else{
+    check(op==='uReopen'||op==='uSeal','请核对期末操作。');
+    check(['uReview','uSeal'].includes(previous?.op)&&through===previous.through,'请先公示本季榜单。',409);
+    if(op==='uSeal'){
+      check(previous.op==='uReview','本季已封榜。',409);
+      check(Date.parse(at)-Date.parse(previous.at)>=48*3600000,'公示满 48 小时才能封榜。',409);
+    }
+  }
+  const by=label(b.by,16),reviewer=op==='uReview'?'':label(b.reviewer,16);
+  check(key(by)!==key(reviewer),'请另一位负责人复核并署名。');
+  return {op,at,through,by,reviewer,reason:op==='uReopen'?label(b.reason,100):''};
+}
 
 // Concatenated after engine.mjs. A snapshot is a portable copy, never a replacement.
 const clubSnapshotFormat='sgs-guandan-term';
@@ -275,11 +350,72 @@ function snapshotTime(v){
   return v;
 }
 
+function snapshotSeason(raw,matches){
+  const error='公示、封榜和重开的历史与比赛记录不一致。';
+  check(Array.isArray(raw),error);
+  const times=[],through=[],releases=[],season=[];
+  for(const entry of raw){
+    snapshotFields(entry,['op','by','at','through','reviewer','reason']);
+    check(int(entry.through,1,matches.length),error);
+    const item=unifiedSeasonEntry(entry,season.at(-1),snapshotTime(entry.at),entry.through);
+    check(equal(item,entry),error);
+    if(item.op==='uReview'){
+      times.push(item.at);
+      through.push(item.through);
+    }else if(item.op==='uReopen')releases.push(item.at);
+    season.push(item);
+  }
+  if(!times.length)return season;
+  if(releases.length<times.length){
+    check(through.at(-1)===matches.length,error);
+    unifiedReviewable(matches,times.at(-1));
+  }
+  // A later correction after reopening must not invalidate a settled review.
+  // Timestamps have one-second precision, so either boundary can coincide.
+  function bound(xs,value,after=false){
+    let lo=0,hi=xs.length;
+    while(lo<hi){
+      const i=(lo+hi)>>1;
+      if(xs[i]<value||(after&&xs[i]===value))lo=i+1;
+      else hi=i;
+    }
+    return lo;
+  }
+  const confirmed=new Array(times.length+1).fill(0);
+  for(const m of matches){
+    const first=bound(through,m.sequence);
+    check(first===times.length||m.started<=times[first],error);
+    check(!first||releases[first-1]<=m.started,error);
+    let covered=first;
+    for(const [i,entry] of m.log.entries()){
+      const cut=bound(times,entry.at);
+      check(!cut||releases[cut-1]<=entry.at,error);
+      if(!['uConfirm','uPenalty','uVoid'].includes(entry.op))continue;
+      const start=Math.max(first,cut);
+      const end=m.log[i+1]?bound(times,m.log[i+1].at,true):times.length;
+      if(end<=start)continue;
+      check(start<=covered,error);
+      covered=Math.max(covered,end);
+      if(m.official&&entry.op!=='uVoid'){
+        confirmed[start]++;
+        confirmed[end]--;
+      }
+    }
+    check(covered===times.length,error);
+  }
+  let count=0;
+  for(let i=0;i<times.length;i++){
+    count+=confirmed[i];
+    check(count>0,error);
+  }
+  return season;
+}
+
 // Player and match IDs are local to a term. Preserve them when restoring the
 // individual league into a fresh term, including references inside audit entries.
 function snapshotUnified(raw){
   const error='综合联赛备份中的名单、赛果或复核记录不一致。';
-  snapshotFields(raw,['schema','target','players','matches']);
+  snapshotFields(raw,['schema','target','players','matches'],['season']);
   check(raw.schema===1&&int(raw.target,4,12)&&Array.isArray(raw.players)&&raw.players.length<=500&&
     Array.isArray(raw.matches)&&raw.matches.length<=1000,error);
   const roster=new Set(),names=new Set(),ids=new Set();
@@ -291,7 +427,7 @@ function snapshotUnified(raw){
     return {id:p.id,name};
   });
   const matches=raw.matches.map((m,i)=>{
-    check(object(m)&&snapshotId(m.id)&&!ids.has(m.id)&&int(m.version,1,200)&&
+    check(object(m)&&snapshotId(m.id)&&!ids.has(m.id)&&int(m.version,1,206)&&
       Array.isArray(m.log)&&m.log.length===m.version&&m.log[0]?.op==='uOpen',error);
     ids.add(m.id);
     check(m.sequence===i+1,'开桌顺序有误，请核对完整备份。');
@@ -325,7 +461,9 @@ function snapshotUnified(raw){
     return replay;
   });
   unifiedSlots(matches);
-  return {schema:1,target:raw.target,players,matches};
+  const u={schema:1,target:raw.target,players,matches};
+  if(Object.hasOwn(raw,'season'))u.season=snapshotSeason(raw.season,matches);
+  return u;
 }
 
 // On export project approved fields only. On import reject even unused extra fields.
@@ -475,6 +613,45 @@ const SGSScore=(()=>{
     const delta=sum(chips)-400*n;
     guard(delta===0,'总计 '+sum(chips)+'，比应有的 '+400*n+(delta>0?' 多 ':' 少 ')+Math.abs(delta)+' 点。请先清点。');
   }
+  function readChips(values,n,net=false){
+    if(net)guard(values.every(x=>Number.isInteger(x)&&x>=-400&&x<=400*(n-1)&&x%10===0),
+      '每人本段净赢须为 10 的倍数，输光填 −400。');
+    const chips=values.map(x=>net?x+400:x);
+    if(net&&sum(values)!==0)throw Error('本段净赢合计 '+sum(values)+'，应为 0。请先清点。');
+    checkChips(chips,n);
+    return chips;
+  }
+  // Only volunteers can be assigned to either game. No automatic substitution or waitlisting.
+  function txOptions(gd,tx,flex){
+    if(![gd,tx,flex].every(x=>Number.isInteger(x)&&x>=0)||gd+tx+flex===0)return [];
+    return [0,4,5,6,7,8].filter(n=>n>=tx&&n<=tx+flex&&(gd+tx+flex-n)%4===0);
+  }
+  // Replay completed hands locally. Each row contains the seats eliminated at the end of that hand.
+  function blinds(n,first,rows){
+    guard(Number.isInteger(n)&&n>=4&&n<=8&&Number.isInteger(first)&&first>=0&&first<n&&
+      Array.isArray(rows)&&rows.length<=100,'请核对首个大盲和手数。');
+    const alive=new Set(Array.from({length:n},(_,i)=>i)),paid=new Set();
+    function step(i,dir){
+      do{i=(i+n+dir)%n}while(!alive.has(i));
+      return i;
+    }
+    let big=first,last=null;
+    for(const out of rows){
+      guard(Array.isArray(out)&&alive.size>1&&out.length<alive.size&&
+        new Set(out).size===out.length&&out.every(i=>alive.has(i)),'请核对本手出局人选，至少要有一人留在桌上。');
+      last=big;paid.add(big);
+      out.forEach(i=>alive.delete(i));
+      big=alive.size>1?step(last,1):null;
+    }
+    const small=big===null?null:step(big,-1);
+    return {big,small,dealer:alive.size>2?step(small,-1):small,
+      nextFirst:last===null?null:(last+1)%n,alive:[...alive],missed:[...alive].filter(i=>!paid.has(i)).length};
+  }
+  function phase(u){
+    const last=u.season?.at(-1),review=last?.op==='uReview',sealed=last?.op==='uSeal';
+    return {review,sealed,locked:review||sealed,title:review?'公示中':sealed?'已封榜':'进行中',
+      due:review?Date.parse(last.at)+48*3600000:null};
+  }
   function guandan(rounds){
     guard(rounds.length<=4&&rounds.every(r=>/^[AB][234]$/.test(r)),'掼蛋赛果不完整。');
     const a=sum(rounds.map(r=>r[0]==='A'?10-Number(r[1]):Number(r[1])+1));
@@ -523,10 +700,15 @@ const SGSScore=(()=>{
         details.push([m.day,m.number,titles[m.game],m.official?'正式':'交流',status[m.status],i+1,p.name,value,use,
           penalty?'是':'',m.game==='gd'?m.rounds.join(' '):'',m.rounds[0]?.chips?.[i],m.rounds[1]?.chips?.[i],
           calc.net?.[i],m.signer,m.reviewer,m.id,id,
-          m.rounds[0]?.duration,m.rounds[0]?.firstOut,m.rounds[1]?.duration,m.rounds[1]?.firstOut]);
+          m.rounds[0]?.duration,m.rounds[0]?.firstOut,m.rounds[1]?.duration,m.rounds[1]?.firstOut,
+          m.rounds[0]?.hands,m.rounds[0]?.wait,m.rounds[0]?.missed,
+          m.rounds[1]?.hands,m.rounds[1]?.wait,m.rounds[1]?.missed,m.sequence]);
       });
       m.log.forEach((a,i)=>audit.push([m.id,i+1,a.at,a.op,a.by,a.reviewer||'',a.reason]));
     }
+    u.season?.forEach((a,i)=>{
+      if(a.by)audit.push(['学期',i+1,a.at,a.op,a.by,a.reviewer||'',a.reason]);
+    });
     const all=[...people.values()];
     for(const p of all){
       p.n=p.points.length;
@@ -536,7 +718,37 @@ const SGSScore=(()=>{
     const rows=['正式榜','暂排名','未上榜'].flatMap(group=>
       ranked(all.filter(p=>p.group===group),p=>p.score).map(p=>group==='未上榜'?{...p,rank:null}:p));
     const singles=game=>ranked(all.filter(p=>p[game].length),p=>mean(p[game]));
-    return {rows,details,audit,people,singles};
+    return {rows,details,audit,people,singles,stage:phase(u).title};
+  }
+  // Each player's result has equal weight. Split only between activity days so that a
+  // participant or a table from a single session cannot straddle the validation boundary.
+  function calibration(sample){
+    const days=new Map();
+    for(const m of sample){
+      const day=days.get(m.day)||{gd:0,tx:0,gd2:0,tx2:0,seats:0};
+      day[m.game]++;day[m.game+'2']+=sum(result(m).scores.map(v=>(v-50)**2));
+      if(m.game==='tx')day.seats+=m.players.length;
+      days.set(m.day,day);
+    }
+    const total={gd:0,tx:0,gd2:0,tx2:0,seats:0},early={...total};
+    const keys=Object.keys(total),spread=t=>({gd:t.gd?Math.sqrt(t.gd2/(4*t.gd)):0,tx:t.seats?Math.sqrt(t.tx2/t.seats):0});
+    const coefficient=s=>s.gd&&s.tx?Math.min(50/44,s.gd/s.tx):null;
+    for(const d of days.values())for(const k of keys)total[k]+=d[k];
+    const full=spread(total),factor=total.gd>=30&&total.tx>=30?coefficient(full):null;
+    let validation=null,best=Infinity;
+    if(factor!==null)for(const day of [...days.keys()].sort()){
+      for(const k of keys)early[k]+=days.get(day)[k];
+      const late=Object.fromEntries(keys.map(k=>[k,total[k]-early[k]]));
+      if(early.gd<20||early.tx<20||late.gd<10||late.tx<10)continue;
+      // Choose the split using counts alone, never the performance in the held-out data.
+      const distance=Math.abs(early.gd/total.gd-2/3)+Math.abs(early.tx/total.tx-2/3);
+      if(distance>=best)continue;
+      best=distance;
+      const k=coefficient(spread(early)),test=spread(late);
+      validation=k&&test.tx&&test.gd?{day,k,gd:late.gd,tx:late.tx,before:Math.abs(test.gd-test.tx),
+        after:Math.abs(test.gd-k*test.tx)}:null;
+    }
+    return {factor,full,validation};
   }
   function diagnostics(u){
     const sample=u.matches.filter(m=>m.official&&m.status==='confirmed'&&!m.penalties.length);
@@ -549,7 +761,7 @@ const SGSScore=(()=>{
       return {size,count:matches.length,spread,missed,longWait};
     });
     const gd=groups[0],tx=sum(groups.slice(1).map(g=>g.count));
-    const factor=gd.count>=30&&tx>=30&&gd.spread>0?Math.min(50/44,gd.spread/Math.sqrt(875/3)):null;
+    const {factor,full,validation}=calibration(sample);
     const pairs=new Map();
     for(const m of sample.filter(m=>m.game==='gd')){
       for(const ids of [m.players.slice(0,2),m.players.slice(2)]){
@@ -558,10 +770,10 @@ const SGSScore=(()=>{
       }
     }
     const repeat=Math.max(0,...pairs.values());
-    return {groups,tx,gd:gd.count,factor,repeat,
+    return {groups,tx,gd:gd.count,factor,full,validation,repeat,
       payload:{kind:'unified',groups:groups.map(g=>[g.size,g.count,Math.round(100*g.spread),g.missed,g.longWait]),repeat}};
   }
-  return {titles,status,mean,checkChips,guandan,texas,result,board,diagnostics};
+  return {titles,status,mean,checkChips,readChips,txOptions,blinds,phase,guandan,texas,result,board,diagnostics};
 })();
 
 // Read only. ID assignment on import intentionally mirrors the deployed validator, inside this page only.
@@ -603,6 +815,7 @@ function compare(a,b){
   if(!!u!==!!v)differences.push('个人综合赛数据缺失或新增');
   if(u&&v){
     if(u.target!==v.target)differences.push('综合赛评奖场次');
+    if(!same(u.season||[],v.season||[]))differences.push('综合赛公示、封榜或重开记录');
     if(!same(u.players,v.players))differences.push('综合赛名单、编号或顺序');
     if(u.matches.length!==v.matches.length)differences.push('综合赛桌次数量');
     for(let i=0;i<Math.min(u.matches.length,v.matches.length);i++){
@@ -640,7 +853,7 @@ function individual(a,show){
   if(!u)return;
   const index=new Map(u.players.map((p,i)=>[p.id,i+1])),games=u.matches;
   const count=game=>games.filter(m=>m.game===game).length;
-  text('games',u.players.length+' 人 · 掼蛋 '+count('gd')+' 桌 · 德州 '+count('tx')+' 桌 · 评奖取前 '+u.target+' 场');
+  text('games',u.players.length+' 人 · 掼蛋 '+count('gd')+' 桌 · 德州 '+count('tx')+' 桌 · 评奖取前 '+u.target+' 场 · '+SGSScore.phase(u).title);
   text('progress',Object.entries(SGSScore.status).map(([s,title])=>title+' '+games.filter(m=>m.status===s).length).join(' · '));
   for(const p of a.individual){
     const alias=show?p.name:'社员 '+String(index.get(p.id)).padStart(2,'0');

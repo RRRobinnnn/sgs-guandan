@@ -20,11 +20,72 @@ function snapshotTime(v){
   return v;
 }
 
+function snapshotSeason(raw,matches){
+  const error='公示、封榜和重开的历史与比赛记录不一致。';
+  check(Array.isArray(raw),error);
+  const times=[],through=[],releases=[],season=[];
+  for(const entry of raw){
+    snapshotFields(entry,['op','by','at','through','reviewer','reason']);
+    check(int(entry.through,1,matches.length),error);
+    const item=unifiedSeasonEntry(entry,season.at(-1),snapshotTime(entry.at),entry.through);
+    check(equal(item,entry),error);
+    if(item.op==='uReview'){
+      times.push(item.at);
+      through.push(item.through);
+    }else if(item.op==='uReopen')releases.push(item.at);
+    season.push(item);
+  }
+  if(!times.length)return season;
+  if(releases.length<times.length){
+    check(through.at(-1)===matches.length,error);
+    unifiedReviewable(matches,times.at(-1));
+  }
+  // A later correction after reopening must not invalidate a settled review.
+  // Timestamps have one-second precision, so either boundary can coincide.
+  function bound(xs,value,after=false){
+    let lo=0,hi=xs.length;
+    while(lo<hi){
+      const i=(lo+hi)>>1;
+      if(xs[i]<value||(after&&xs[i]===value))lo=i+1;
+      else hi=i;
+    }
+    return lo;
+  }
+  const confirmed=new Array(times.length+1).fill(0);
+  for(const m of matches){
+    const first=bound(through,m.sequence);
+    check(first===times.length||m.started<=times[first],error);
+    check(!first||releases[first-1]<=m.started,error);
+    let covered=first;
+    for(const [i,entry] of m.log.entries()){
+      const cut=bound(times,entry.at);
+      check(!cut||releases[cut-1]<=entry.at,error);
+      if(!['uConfirm','uPenalty','uVoid'].includes(entry.op))continue;
+      const start=Math.max(first,cut);
+      const end=m.log[i+1]?bound(times,m.log[i+1].at,true):times.length;
+      if(end<=start)continue;
+      check(start<=covered,error);
+      covered=Math.max(covered,end);
+      if(m.official&&entry.op!=='uVoid'){
+        confirmed[start]++;
+        confirmed[end]--;
+      }
+    }
+    check(covered===times.length,error);
+  }
+  let count=0;
+  for(let i=0;i<times.length;i++){
+    count+=confirmed[i];
+    check(count>0,error);
+  }
+  return season;
+}
+
 // Player and match IDs are local to a term. Preserve them when restoring the
 // individual league into a fresh term, including references inside audit entries.
 function snapshotUnified(raw){
   const error='综合联赛备份中的名单、赛果或复核记录不一致。';
-  snapshotFields(raw,['schema','target','players','matches']);
+  snapshotFields(raw,['schema','target','players','matches'],['season']);
   check(raw.schema===1&&int(raw.target,4,12)&&Array.isArray(raw.players)&&raw.players.length<=500&&
     Array.isArray(raw.matches)&&raw.matches.length<=1000,error);
   const roster=new Set(),names=new Set(),ids=new Set();
@@ -36,7 +97,7 @@ function snapshotUnified(raw){
     return {id:p.id,name};
   });
   const matches=raw.matches.map((m,i)=>{
-    check(object(m)&&snapshotId(m.id)&&!ids.has(m.id)&&int(m.version,1,200)&&
+    check(object(m)&&snapshotId(m.id)&&!ids.has(m.id)&&int(m.version,1,206)&&
       Array.isArray(m.log)&&m.log.length===m.version&&m.log[0]?.op==='uOpen',error);
     ids.add(m.id);
     check(m.sequence===i+1,'开桌顺序有误，请核对完整备份。');
@@ -70,7 +131,9 @@ function snapshotUnified(raw){
     return replay;
   });
   unifiedSlots(matches);
-  return {schema:1,target:raw.target,players,matches};
+  const u={schema:1,target:raw.target,players,matches};
+  if(Object.hasOwn(raw,'season'))u.season=snapshotSeason(raw.season,matches);
+  return u;
 }
 
 // On export project approved fields only. On import reject even unused extra fields.

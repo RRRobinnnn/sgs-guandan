@@ -1,6 +1,8 @@
 """Local v2 regression fixtures. Never read or write a live scorebook."""
 import base64
+from collections import Counter
 from copy import deepcopy
+from datetime import datetime, timedelta
 from io import BytesIO
 import itertools
 import json
@@ -8,6 +10,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -23,6 +26,17 @@ def segment(*chips):
 
 class Unified(unittest.TestCase):
     def setUp(self):
+        self.instant = datetime(2027, 3, 8, 12, tzinfo=unified.CST)
+        host = self
+
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return host.instant.astimezone(tz)
+
+        clock = patch.object(unified, "datetime", Clock)
+        clock.start()
+        self.addCleanup(clock.stop)
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.book = Book(temp.name)
@@ -182,6 +196,193 @@ class Unified(unittest.TestCase):
         busy = [dict(number=1, day=request["day"], status="hold")]
         self.fails(unified.draw_tables, request, busy, set(ids), status=409)
 
+    def test_flexible_seats_only_move_volunteers(self):
+        draw = dict(day="2027-01-12", gd=self.ids[:3], tx=self.ids[3:6], flex=self.ids[6:],
+                    txSeats=5, minutes=40, slow=True, by="甲")
+        for key in ("flex", "txSeats"):
+            self.fails(self.act, "uDraw", **{k: v for k, v in draw.items() if k != key})
+        for bad in [dict(txSeats=True), dict(txSeats=0), dict(txSeats=3), dict(txSeats=4),
+                    dict(txSeats=6), dict(txSeats=7), dict(flex=[]), dict(flex=None),
+                    dict(flex=self.ids[5:8]), dict(flex=["missing"]+self.ids[7:])]:
+            self.fails(self.act, "uDraw", **dict(draw, **bad))
+        before, req, rev = deepcopy(draw), uid(), self.book.data["rev"]
+        self.act("uDraw", req=req, rev=rev, **draw)
+        self.act("uDraw", req=req, rev=rev, **draw)
+        self.assertEqual(draw, before)
+        a, b = self.data["matches"]
+        self.assertTrue(set(draw["gd"]) <= set(a["players"]))
+        self.assertTrue(set(draw["tx"]) <= set(b["players"]))
+        self.assertEqual([len(a["players"]), len(b["players"])], [4, 5])
+        self.assertCountEqual(a["players"] + b["players"], self.ids)
+        self.act("uDraw", **dict(draw, day="2027-01-13", tx=[], flex=self.ids[3:8], txSeats=0))
+        self.assertEqual([m["game"] for m in self.data["matches"][-2:]], ["gd", "gd"])
+        self.act("uDraw", **dict(draw, day="2027-01-14", gd=[], tx=[], flex=self.ids[:8], txSeats=8))
+        self.assertEqual(len(self.data["matches"][-1]["players"]), 8)
+        self.assertEqual(self.data, archives.duplicate(self.term)["unified"])
+
+    def test_open_date_checks_are_live_only(self):
+        for official in (True, False):
+            self.fails(self.open, day="2027-03-09", official=official, status=400)
+        self.fails(self.act, "uDraw", day="2027-03-09", gd=self.ids[:4], tx=[], minutes=35,
+                   slow=False, by="甲", status=400)
+        self.open(day="2027-03-08")
+        self.open(day="2027-02-28")
+        legacy = deepcopy(self.term)
+        legacy["unified"]["matches"][0]["day"] = "2028-02-29"
+        self.assertEqual(legacy["unified"], archives.duplicate(legacy)["unified"])
+
+    def test_partner_and_blind_rotation_with_fixed_random_source(self):
+        # Force a repeating draw to expose whether history actually participates.
+        with patch.object(unified.secrets.SystemRandom, "shuffle", lambda self, items: None):
+            self.open(official=False)
+            self.edit("uVoid", penalties=[], reviewer="乙")
+            self.open()
+            self.edit("uVoid", penalties=[], reviewer="乙")
+            pairs, blinds = [], []
+            for i in range(8):
+                day = f"2027-02-{i+1:02}"
+                gd, tx = self.ids[:4], self.ids[4:8]
+                if i % 2:
+                    self.act("uDraw", day=day, gd=gd, tx=tx, minutes=35, slow=False, by="甲")
+                else:
+                    self.open(day=day, players=gd)
+                    self.open(game="tx", day=day, players=tx, number=2)
+                a, b = self.data["matches"][-2:]
+                pairs.append(frozenset(a["players"][:2]))
+                blinds.append(b["players"][0])
+                self.assertCountEqual(a["players"], gd)
+                self.assertCountEqual(b["players"], tx)
+            self.assertEqual(pairs[0], frozenset(self.ids[:2]))
+            for cycle in (pairs[:3], pairs[3:6], blinds[:4], blinds[4:]):
+                self.assertEqual(len(set(cycle)), len(cycle))
+            for cycle in (pairs, blinds):
+                self.assertTrue(all(x != y for x, y in zip(cycle, cycle[1:])))
+            self.assertEqual(self.open(official=False, day="2027-02-09")["players"], gd)
+        self.assertEqual(self.data, archives.duplicate(self.term)["unified"])
+
+    def test_rotation_is_uniform_over_equivalent_seat_orders(self):
+        def verify(game, ids, history, choices, valid):
+            past = [dict(game=game, players=order, official=True, status="confirmed") for order in history]
+            arrange = unified.rotation(past)
+            all_orders = list(itertools.permutations(ids))
+            counts = Counter()
+            for offset in range(choices):
+                with patch.object(unified.secrets, "choice", lambda options: options[offset]):
+                    for seats in all_orders:
+                        m = dict(game=game, players=list(seats))
+                        arrange(m)
+                        counts[tuple(m["players"])] += 1
+            self.assertEqual(set(counts), {seats for seats in all_orders if valid(seats)})
+            self.assertEqual(len(set(counts.values())), 1)
+
+        ids = self.ids[:4]
+        verify("gd", ids, [ids], 2, lambda s: s.index(ids[0]) // 2 != s.index(ids[1]) // 2)
+        for n in range(4, 7):
+            ids = self.ids[:n]
+            for used in range(1, n):
+                history = [ids[i:] + ids[:i] for i in range(used)]
+                verify("tx", ids, history, n-used, lambda s: s[0] not in ids[:used])
+
+    def test_season_appeals_lock_restart_and_history(self):
+        review = dict(by="甲")
+        seal = dict(by="甲", reviewer="乙")
+        reopen = dict(**seal, reason="复查记录")
+        self.fails(self.act, "uReview", **review, status=409)
+        self.open()
+        self.fails(self.act, "uReview", **review, status=409)
+        self.edit("uCorrect", rounds=["A2", "B2", "A4", "B4"])
+        self.fails(self.act, "uReview", **review, status=409)
+        self.edit("uConfirm", by="乙")
+        self.open(official=False, number=2)
+        self.fails(self.act, "uReview", **review, status=409)
+        self.edit("uHold")
+        self.fails(self.act, "uReview", **review, status=409)
+        self.edit("uVoid", penalties=[], reviewer="乙")
+        self.fails(self.act, "uReview", **review, rev=1, status=409)
+        self.fails(self.act, "uSeal", **seal, status=409)
+        req, rev = uid(), self.book.data["rev"]
+        for _ in range(2):
+            self.act("uReview", req=req, rev=rev, **review)
+        self.assertEqual(self.data["season"], [dict(op="uReview", by="甲", reviewer="", reason="",
+                                                    at="2027-03-08T12:00:00+08:00", through=2)])
+        self.assertEqual(unified.summaries(self.data)[0][0][12], "公示中")
+        self.fails(self.act, "uReview", **review, status=409)
+        self.fails(self.act, "uPlayers", names=["追加"], status=409)
+        self.fails(self.act, "uRename", name="换人", player=self.ids[0], status=409)
+        self.fails(self.open, official=False, day="2027-01-21", status=409)
+        self.fails(self.edit, "uHold", at=0, status=409)
+        self.fails(self.edit, "uRestore", status=409)
+        self.fails(self.act, "uReopen", **seal)
+        self.fails(self.act, "uReopen", by="AB", reviewer="Ａ b", reason="重查")
+        self.instant += timedelta(hours=48, seconds=-1)
+        self.fails(self.act, "uSeal", **seal, status=409)
+        self.instant += timedelta(seconds=1)
+        self.fails(self.act, "uSeal", by="Ａ B", reviewer="Ab")
+        self.act("uSeal", **seal)
+        self.fails(self.act, "uSeal", **seal, status=409)
+        self.fails(self.edit, "uCorrect", at=0, rounds=[], status=409)
+        self.assertEqual(self.term, Book(self.book.file.parent).term())
+        rows, _, audit = unified.summaries(self.data)
+        self.assertTrue(all(r[12] == "已封榜" for r in rows))
+        self.assertEqual(audit[-1], ["学期", 2, "2027-03-10T12:00:00+08:00", "uSeal", "甲", "乙", ""])
+        self.assertEqual(self.data, archives.duplicate(self.term)["unified"])
+        for index, patch_data in [(0, dict(through=True)), (0, dict(through=1)), (0, dict(op="uReopen")),
+                                  (1, dict(at="2027-03-10T11:59:59+08:00")), (1, dict(extra=1)),
+                                  (1, dict(reviewer="甲")), (1, dict(through=3))]:
+            bad = deepcopy(self.term)
+            bad["unified"]["season"][index].update(patch_data)
+            self.fails(archives.duplicate, bad)
+        self.act("uReopen", **reopen)
+        self.assertEqual(unified.summaries(self.data)[0][0][12], "进行中")
+        self.edit("uHold", at=0)
+        self.fails(self.act, "uReview", **review, status=409)
+        self.edit("uResume", at=0)
+        self.edit("uConfirm", at=0, by="乙")
+        self.act("uReview", **review)
+        self.act("uReopen", **reopen)
+        self.instant += timedelta(days=1)
+        self.act("uReview", **review)
+        self.instant += timedelta(days=1)
+        self.fails(self.act, "uSeal", **seal, status=409)
+        self.assertEqual(self.data, archives.duplicate(self.term)["unified"])
+        self.act("newTerm", name="下一学期", first=5, copy=True)
+        self.assertNotIn("season", self.data)
+        self.assertEqual(self.data["matches"], [])
+
+    def test_review_clock_rollback_preserves_readability_and_prior_timeline(self):
+        self.open()
+        self.edit("uCorrect", rounds=["A2"] * 4)
+        self.edit("uConfirm", by="乙")
+        self.act("uReview", by="甲")
+        self.instant -= timedelta(hours=1)
+        self.fails(self.act, "uSeal", by="甲", reviewer="乙", status=409)
+        self.assertEqual(Book(self.book.file.parent).term(), self.term)
+        self.assertEqual(archives.duplicate(self.term)["unified"], self.data)
+        self.instant += timedelta(hours=49)
+        self.act("uSeal", by="甲", reviewer="乙")
+        self.instant += timedelta(hours=1)
+        self.act("uReopen", by="甲", reviewer="乙", reason="请复核")
+        self.instant -= timedelta(seconds=1)
+        self.fails(self.edit, "uHold", status=409)
+        self.assertEqual(archives.duplicate(self.term)["unified"], self.data)
+        self.instant += timedelta(seconds=1)
+        self.edit("uHold")
+        self.assertEqual(archives.duplicate(self.term)["unified"], self.data)
+        self.edit("uVoid", penalties=[], reviewer="乙")
+        self.fails(self.act, "uReview", by="甲", status=409)
+        self.open("tx", day="2027-01-13")
+        self.edit("uCorrect", rounds=[segment(400, 400, 400, 400)] * 2)
+        self.edit("uConfirm", by="乙")
+        self.act("uReview", by="甲")
+        self.assertEqual(self.data["season"][-1]["through"], 2)
+        self.assertEqual(Book(self.book.file.parent).term(), self.term)
+        self.assertEqual(archives.duplicate(self.term)["unified"], self.data)
+        for index in (0, 1):
+            bad = deepcopy(self.term)
+            log = bad["unified"]["matches"][index]["log"]
+            log[-1]["at"] = "2027-03-09T12:00:00+08:00"
+            self.fails(archives.duplicate, bad)
+
     def test_segment_timing_is_optional_and_preserved_by_correction_restore_and_excel(self):
         self.open("tx")
         out = segment(800, 400, 400, 0)
@@ -193,19 +394,23 @@ class Unified(unittest.TestCase):
             self.fails(self.edit, "uRound", round=bad)
             self.fails(self.edit, "uCorrect", rounds=[bad])
         self.edit("uRound", round=out)
-        self.assertEqual(unified.summaries(self.data)[1][0][18:], [None]*4)
+        self.assertEqual(unified.summaries(self.data)[1][0][18:], [None]*4 + [6, 3, 0, None, None, None, 1])
         self.edit("uRound", round=dict(even, duration=7200))
-        self.assertEqual(unified.summaries(self.data)[1][0][18:], [None, None, 7200, None])
+        self.assertEqual(unified.summaries(self.data)[1][0][18:22], [None, None, 7200, None])
         self.edit("uCorrect", rounds=[dict(out, duration=1, firstOut=1), dict(out, duration=7200, firstOut=7200)])
         self.edit("uConfirm", by="乙")
         self.assertEqual(self.data, archives.duplicate(self.term)["unified"])
         sheet = unified.worksheets(self.data)[1]
         self.assertEqual([col[0] for col in sheet["columns"][18:]],
-                         ["上段时长秒", "上段首次出局秒", "下段时长秒", "下段首次出局秒"])
-        self.assertTrue(all(row[18:] == [1, 1, 7200, 7200] for row in sheet["rows"]))
+                         ["上段时长秒", "上段首次出局秒", "下段时长秒", "下段首次出局秒",
+                          "上段手数", "上段最长等待分", "上段漏大盲人数", "下段手数", "下段最长等待分",
+                          "下段漏大盲人数", "登记顺序"])
+        self.assertTrue(all(row[18:] == [1, 1, 7200, 7200, 6, 3, 0, 6, 3, 0, 1] for row in sheet["rows"]))
         with ZipFile(BytesIO(excel(self.term))) as z:
             cells = ElementTree.fromstring(z.read("xl/worksheets/sheet5.xml"))
             for col, value in zip("STUV", [1, 1, 7200, 7200]):
+                self.assertEqual(cells.find(f'.//{{*}}c[@r="{col}3"]/{{*}}v').text, str(value))
+            for col, value in zip(["W", "X", "Y", "Z", "AA", "AB", "AC"], [6, 3, 0, 6, 3, 0, 1]):
                 self.assertEqual(cells.find(f'.//{{*}}c[@r="{col}3"]/{{*}}v').text, str(value))
         bad = deepcopy(self.term)
         bad["unified"]["matches"][0]["log"][3]["before"]["rounds"][1]["duration"] = 8000
@@ -218,7 +423,7 @@ class Unified(unittest.TestCase):
             self.edit("uCorrect", rounds=["A2", "B2", "A4", "B4"])
             self.edit("uConfirm", by="乙")
         def person(index):
-            return next(r for r in unified.summaries(self.data)[0] if r[-1] == self.ids[index])
+            return next(r for r in unified.summaries(self.data)[0] if r[11] == self.ids[index])
         self.assertEqual(person(0)[:2], ["正式榜", 1])
         self.edit("uHold", at=0)
         self.assertEqual(person(0)[4:8], [3, 1, 4, 4])
@@ -286,6 +491,29 @@ class Unified(unittest.TestCase):
         self.fails(self.book.link, restored["id"], desk, status=403)
         self.fails(self.edit, "uRound", at=0, secret=token3, round="A2", status=403)
         self.assertEqual(self.book.view(secret=token3)["term"]["id"], tid)
+
+    def test_full_old_log_can_finish_and_pass_review_without_unbounded_edits(self):
+        m = self.open()
+        for _ in range(198):
+            unified.record(m, dict(op="uCorrect", by="甲", rounds=[], reason="核对"))
+        m = self.edit("uHold")
+        self.assertEqual(m["version"], 200)
+        self.assertEqual(self.data, archives.duplicate(self.term)["unified"])
+        self.fails(self.edit, "uCorrect", rounds=[], status=409)
+        alternate = deepcopy(m)
+        unified.record(alternate, dict(op="uVoid", by="甲", reviewer="乙", penalties=[], reason="核对"))
+        unified.validate_history(alternate, 1)
+        self.assertEqual(alternate["status"], "void")
+        self.edit("uResume")
+        self.fails(self.edit, "uHold", status=409)
+        for code in ["A2", "B3", "A4", "B2"]:
+            self.edit("uRound", round=code)
+        self.fails(self.edit, "uConfirm")
+        m = self.edit("uConfirm", by="乙")
+        self.assertEqual((m["version"], m["status"]), (206, "confirmed"))
+        self.fails(self.edit, "uVoid", reviewer="乙", penalties=[], status=409)
+        self.act("uReview", by="甲")
+        self.assertEqual(self.data, archives.duplicate(self.term)["unified"])
 
     def test_backup_rejects_invalid_log_and_raw_results(self):
         self.open("tx")

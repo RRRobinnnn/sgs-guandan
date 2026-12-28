@@ -104,6 +104,7 @@ async function verifyReceipt(){
  finally{receiptBusy=false}
 }
 function clearClub(){
+ SGSLeague.forgetNotes();
  copySession=null;clubAI=null;cloudEpoch++;cloudCode='';cloudRole='';cloudIssued='';cloudUnsent=null;cloudPin='';
  safeStorage(clubSession,null);safeStorage(clubPending,null);safeStorage('sgs/signer',null);deskSigner='';
  document.body.removeAttribute('data-club');
@@ -136,6 +137,7 @@ async function enterClub(code,restore=false){
   if(!data.term||!cloudLabel[data.role])throw clubError('暂时无法读取联赛。');
   if(dialog.open)dialog.close();
   if(!same&&safeStorage(clubPending))keepReceiptOnly();
+  if(!same)SGSLeague.forgetNotes();
   cloudEpoch++;bump++;cloudCode=code;cloudRole=data.role;
   safeStorage(clubSession,code);
   deskSigner=same?safeStorage('sgs/signer')||'':'';

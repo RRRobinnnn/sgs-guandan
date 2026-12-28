@@ -118,7 +118,7 @@ def app_files():
         if name.endswith(".py"):
             compile(data, name, "exec")
         yield name, data
-    for name in ("league.py", "server.py", "workbook.py", "unified.py"):
+    for name in ("league.py", "server.py", "workbook.py", "unified.py", "archives.py"):
         text = application_bytes(SERVICE / name).decode("utf-8")
         if name == "server.py":
             public = public_static(text)
@@ -127,7 +127,9 @@ def app_files():
             if not marker or text.count("\nimport fcntl\n") != 1:
                 raise SystemExit("服务入口已调整，请复核 Windows 适配。")
             text = text.replace("\nimport fcntl\n", "\n")
-        text = text.replace("Mac", "Windows")
+        # Both original source labels must remain valid when moving a term between platforms.
+        if name != "archives.py":
+            text = text.replace("Mac", "Windows")
         compile(text, name, "exec")
         yield name, text.encode()
     for name in sorted(public):

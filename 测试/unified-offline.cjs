@@ -103,6 +103,16 @@ async function run(){
       assert.match(await get('#state1'),/无法/);
       assert.doesNotMatch(await get('#status'),/内容一致/);
     }
+    const closed=structuredClone(restored);
+    closed.term.unified.season=[
+      {op:'uReview',by:'公示审批人',reviewer:'',reason:'',through:5,at:'2028-02-28T12:00:10+08:00'},
+      {op:'uSeal',by:'公示审批人',reviewer:'封榜审批人',reason:'',through:5,at:'2028-03-01T12:00:10+08:00'}];
+    await put(1,closed);assert.match(await get('#matches'),/封榜/);
+    await put(0,closed);await put(1,closed);
+    assert.match(await get('#games'),/已封榜/);assert.match(await get('#status'),/内容一致/);
+    assert.doesNotMatch(await get('body'),/公示审批人|封榜审批人/);
+    closed.term.unified.season[1].at='2028-03-01T12:00:09+08:00';
+    await put(1,closed);assert.match(await get('#state1'),/无法/);
     await p.locator('#erase').click();
     assert.equal(await p.locator('#persons tr').count(),0);
     assert.equal(await p.locator('#individual').isVisible(),false);

@@ -45,7 +45,7 @@ async function fit(q,label,width,shot=false){
   await q.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   const overflow=await q.evaluate(()=>[document.documentElement,...document.querySelectorAll('.u-room,.u-panel,.u-grid,.u-record,.u-standing,.u-fields,.u-top,.dialogBody,.btn:not(.termControl)')].filter(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+4).map(el=>[el.className,el.clientWidth,el.scrollWidth]));
   assert.deepEqual(overflow,[],label+' '+width+'px overflow '+JSON.stringify(overflow));
-  if(shot)await q.screenshot({path:path.join(out,'dual-'+label+'-'+width+'.png'),animations:'disabled',fullPage:true});
+  if(shot)await q.screenshot({path:path.join(out,'dual-'+label+'-'+width+'.png'),animations:'disabled',fullPage:true,timeout:30000});
 }
 async function open(q,game,count,options={}){
   await hit(q,'open','[data-game="'+game+'"]');
@@ -101,6 +101,116 @@ async function scoped(q){
   await phone.locator('.u-mobile').waitFor();
   assert.deepEqual(await phone.evaluate(()=>[T.teams.length,T.desks.length,T.unified.players.length,T.unified.matches.length]),[0,0,4,1]);
   return phone;
+}
+async function testSession(q){
+  const day=await q.evaluate(()=>shift(state.today,-4));
+  await show(q,'tables');await hit(q,'draw');await fill(q,'day',day);
+  const selects=modal(q).locator('select[data-seat]');
+  for(let j=0;j<8;j++)await selects.nth(j).selectOption('flex');
+  assert.deepEqual(await field(q,'txSeats').locator('option').evaluateAll(ops=>ops.map(el=>el.value)),['0','4','8']);
+  await field(q,'txSeats').selectOption('8');
+  await selects.nth(0).selectOption('gd');await selects.nth(1).selectOption('tx');
+  assert.equal(await field(q,'txSeats').inputValue(),'4');
+  assert.match(await q.locator('#uSelection').innerText(),/调剂者中 3 人打德州，3 人打掼蛋/);
+  await fill(q,'by','排桌员');await save(q);
+  assert.ok(await q.evaluate(()=>{
+    const {players,matches}=T.unified;
+    return matches.at(-2).players.includes(players[0].id)&&matches.at(-1).players.includes(players[1].id)
+      &&new Set(matches.slice(-2).flatMap(m=>m.players)).size===8;
+  }));
+  await show(q,'season');assert.ok(await b(q,'un-uReview').isDisabled());
+  await show(q,'tables');
+  const phone=await scoped(q);
+  await hit(phone,'blinds');
+  const mark=async (...ids)=>{
+    for(const seat of ids)await modal(phone).locator('[name=out][value="'+seat+'"]').check();
+    await hit(modal(phone),'hand');
+  };
+  await mark(0,1,2,3);
+  assert.match(await modal(phone).innerText(),/至少要有一人/);
+  await close(phone);await hit(phone,'blinds');
+  await mark(1,3);
+  assert.match(await modal(phone).innerText(),/小盲 10 · 庄家/);
+  assert.match(await modal(phone).locator('.u-seats strong').first().innerText(),/3 号/);
+  await fit(phone,'heads-up',320,true);
+  await hit(modal(phone),'round');
+  assert.equal(await field(phone,'hands0').inputValue(),'1');
+  assert.equal(await field(phone,'missed0').inputValue(),'1');
+  await field(phone,'chip0').first().fill('800');await fill(phone,'wait0',2);await close(phone);
+  await hit(phone,'blinds');await mark(2);assert.equal(await modal(phone).locator('[data-action=un-hand]').count(),0);
+  await hit(modal(phone),'undoHand');await mark(2);
+  await hit(modal(phone),'round');
+  assert.equal(await field(phone,'hands0').inputValue(),'2');
+  assert.equal(await field(phone,'missed0').inputValue(),'0');
+  assert.equal(await field(phone,'wait0').inputValue(),'');
+  assert.equal(await field(phone,'chip0').first().inputValue(),'800');
+  assert.match(await modal(phone).innerText(),/旧余额可能已过期/);
+  assert.ok(await field(phone,'checkAfterHand').evaluate(el=>el.validity.valueMissing));
+  await hit(modal(phone),'counter');
+  await modal(phone).locator('[data-to-seat]').selectOption('0');
+  const ten=modal(phone).locator('[data-chip-value="10"]');
+  await ten.fill('41');await hit(modal(phone),'putCount');
+  assert.match(await modal(phone).innerText(),/请核对枚数/);
+  await ten.fill('16');
+  for(const [value,count] of [[20,12],[50,8],[100,8]])
+    await modal(phone).locator('[data-chip-value="'+value+'"]').fill(String(count));
+  await hit(modal(phone),'putCount');
+  const amounts=field(phone,'chip0');
+  assert.equal(await amounts.nth(0).inputValue(),'1600');
+  await hit(modal(phone),'counter');await field(phone,'unit0').selectOption('net');
+  assert.equal(await amounts.nth(0).inputValue(),'1200');
+  await amounts.nth(1).fill('400');await hit(modal(phone),'sign','[data-seat="1"]');
+  assert.equal(await amounts.nth(1).inputValue(),'-400');
+  await fit(phone,'net',320,true);
+  await phone.reload();await hit(phone,'round');
+  assert.match(await modal(phone).innerText(),/已恢复/);
+  assert.equal(await field(phone,'unit0').inputValue(),'net');
+  assert.equal(await amounts.nth(1).inputValue(),'-400');
+  for(let j=2;j<=3;j++)await amounts.nth(j).fill('-400');
+  await fill(phone,'wait0',5);await fill(phone,'by','记分甲');
+  assert.ok(await field(phone,'checkAfterHand').evaluate(el=>el.validity.valueMissing));
+  await field(phone,'checkAfterHand').check();await save(phone);
+  assert.deepEqual((await latest(phone)).rounds[0],{chips:[1600,0,0,0],hands:2,wait:5,missed:0});
+  await hit(phone,'blinds');assert.equal(await modal(phone).locator('#nextBlind').inputValue(),'3');
+  await mark();await hit(modal(phone),'round');
+  assert.equal(await field(phone,'missed1').inputValue(),'3');
+  await field(phone,'chip1').first().fill('400');await close(phone);await hit(phone,'round');
+  await hit(modal(phone),'clearAmounts');
+  assert.equal(await field(phone,'chip1').first().inputValue(),'');
+  for(let j=0;j<4;j++)await field(phone,'chip1').nth(j).fill('400');
+  await fill(phone,'wait1',0);await fill(phone,'by','记分甲');await save(phone);
+  await hit(phone,'confirm');await fill(phone,'by','复核乙');await save(phone);
+  assert.equal((await latest(phone)).status,'confirmed');
+  await q.evaluate(()=>refresh(true));await q.waitForFunction(()=>T.unified.matches.at(-1).status==='confirmed');
+  for(const [j,r] of ['A2','B3','A3','B2'].entries()){
+    await hit(q,'round');await field(q,'gd'+j).selectOption(r);await fill(q,'by','桌甲');await save(q);
+  }
+  await hit(q,'confirm');await fill(q,'by','桌乙');await save(q);
+  await show(q,'season');await fit(q,'preflight',320,true);
+  await hit(q,'uReview');await fill(q,'by','负责人');await save(q);
+  assert.ok(await b(q,'un-uSeal').isDisabled());
+  await phone.evaluate(()=>refresh(true));await phone.waitForFunction(()=>!!sessionError);
+  await phone.close();
+  await show(q,'people');assert.equal(await q.locator('[data-action=un-add]').count(),0);
+  await show(q,'tables');assert.equal(await q.locator('[data-action=un-open]').count(),0);
+  await show(q,'history');await hit(q,'detail');
+  assert.equal(await modal(q).locator('[data-action=un-correct]').count(),0);await close(q);
+  await show(q,'season');await hit(q,'uReopen');
+  await fill(q,'by','检查员');await fill(q,'reviewer','检 查 员');await fill(q,'reason','收到遗漏申诉');
+  await submit(q).click();assert.match(await modal(q).innerText(),/另一位/);
+  await fill(q,'reviewer','旁证');await save(q);
+  assert.equal(await q.evaluate(()=>T.unified.season.at(-1).op),'uReopen');
+  await hit(q,'uReview');await fill(q,'by','负责人');await save(q);
+  await q.reload();await q.locator('.u-stage').waitFor();
+  await hit(q,'section','[data-key=season]');assert.ok(await b(q,'un-uSeal').isDisabled());
+  await fit(q,'appeal',1440,true);
+  const [d]=await Promise.all([q.waitForEvent('download'),b(q,'export').click()]);
+  const file=path.join(work,'公示.xlsx');await d.saveAs(file);
+  execFileSync(python,['-IB','-c',[
+    'import openpyxl,sys','b=openpyxl.load_workbook(sys.argv[1])','assert b.worksheets[3]["M3"].value=="公示中"',
+    'assert [r[3] for r in list(b.worksheets[5].values)[-3:]]==["uReview","uReopen","uReview"]'
+  ].join('\n'),file]);
+  console.log('PASS local voluntary split, forced choices, heads-up, undo, chip counter, signed net draft reload, blind carry, 48-hour review, scoped code invalidation and Excel audit');
 }
 async function run(){
   const url=await launch();
@@ -189,11 +299,12 @@ async function run(){
   assert.equal(await p.evaluate(()=>JSON.stringify([T.teams,T.desks,T.members,T.first,T.calendar])),old);
   const [dl]=await Promise.all([p.waitForEvent('download'),b(p,'export').click()]);
   const file=path.join(work,'双项目.xlsx');await dl.saveAs(file);
-  execFileSync(python,['-I','-B','-c','import openpyxl,sys; b=openpyxl.load_workbook(sys.argv[1]); assert len(b.worksheets)==6 and b.worksheets[3].max_row==11 and b.worksheets[4].max_row==27 and b.worksheets[5].max_row>20; assert sum(r[0]=="正式榜" for r in b.worksheets[3].values)==4',file]);
+  execFileSync(python,['-I','-B','-c','import openpyxl,sys; b=openpyxl.load_workbook(sys.argv[1]); assert len(b.worksheets)==6 and b.worksheets[3].max_row==11 and b.worksheets[4].max_row==27 and b.worksheets[5].max_row>20; assert sum(r[0]=="正式榜" for r in b.worksheets[3].values)==4; assert [cell.value for cell in b.worksheets[4]["W3:AC3"][0]]==[6,1,0,6,1,0,1]',file]);
   const whole=await p.evaluate(()=>JSON.stringify(T));await p.close();await stop();
   p=await page(await launch());
   assert.equal(await p.evaluate(()=>JSON.stringify(T)),whole);
   await p.locator('.u-room').waitFor();
+  await testSession(p);
   await b(p,'nav','[data-to=home]').click();await p.locator('.desk').first().waitFor();
   assert.deepEqual(errors,[]);
   console.log('PASS GT/hold/resume/edit/penalty/void/restore, 8-seat extreme, 4-event rank, practice, projection, Excel and complete restart');

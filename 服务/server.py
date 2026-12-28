@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlsplit
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from league import Book, Problem, check, excel
+import archives
 
 FILES = {"index.html", "style.css", "room.css", "app.js", "manage.css", "manage.js", "insights.js", "room.js", "icons.js", "qrcode.js",
          "logo.svg", "mark.svg", "NOTICE.txt", "cup.png", "medal.png", "fan.png", "deal.png",
@@ -124,7 +125,9 @@ class Handler(BaseHTTPRequestHandler):
         if post:
             check(self.headers.get_content_type() == "application/json", "只接受 JSON。")
             n = self.headers.get("Content-Length", "")
-            check(n.isdigit() and 1 <= int(n) <= 200000, "这次提交内容过长或为空。", 413)
+            # A JSON file embedded as a string can double in size through escaping.
+            limit = 2 * archives.LIMIT + 128 if is_admin and path == "/api/archive/preview" else 200000
+            check(n.isdigit() and 1 <= int(n) <= limit, "这次提交内容过长或为空。", 413)
             try:
                 body = json.loads(self.rfile.read(int(n)).decode())
             except (ValueError, RecursionError):
@@ -146,6 +149,15 @@ class Handler(BaseHTTPRequestHandler):
                 hub.seen(self.server, phone)
             return self.respond(view)
         check(is_admin, "本页仅供负责人使用。", 403)
+        if path == "/api/archive/export" and post:
+            with book.lock:
+                content = archives.export_bytes(book.term(body.get("term")))
+            return self.respond(content, mime="application/json; charset=utf-8", dl="SGS-term.json")
+        if path in ("/api/archive/list", "/api/archive/preview", "/api/archive/recover") and post:
+            result = archives.perform(book, path.rsplit("/", 1)[-1], body)
+            if path == "/api/archive/recover":
+                hub.decorate(result, result["term"]["id"])
+            return self.respond(result)
         if path == "/api/invite" and not post:
             secret = book.link(query.get("term"), query.get("desk"))
             return self.respond(dict(key=secret, lan=hub.lan_base(), ips=addresses()))
@@ -216,6 +228,7 @@ class Hub:
 
     def decorate(self, view, tid):
         with self.lock, self.book.lock:
+            view["localArchive"] = 1
             view["lan"] = self.lan_base()
             now = monotonic()
             current = tid or self.book.data["selected"]

@@ -1,7 +1,7 @@
 {
   "name": "sgs-guandan",
-  "version": "2.0.0",
-  "macBuild": 8,
+  "version": "2.1.0",
+  "macBuild": 9,
   "private": true,
   "description": "SGS 联赛积分板，掼蛋固定搭档与掼蛋、德州个人综合赛",
   "engines": {
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "test": "node --test 联机引擎/test-engine.mjs 测试/online-snapshot.mjs 测试/advisor-worker.mjs 测试/unified-cloud.mjs 测试/score-parity.mjs",
-    "test:unified": "node 测试/dual-ui.cjs && node 测试/dual-online.mjs && node 测试/unified-offline.cjs"
+    "test:unified": "node 测试/dual-ui.cjs && node 测试/dual-online.mjs && node 测试/unified-offline.cjs && node 测试/portable-archive.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1",
