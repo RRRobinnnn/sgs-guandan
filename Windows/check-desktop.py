@@ -40,12 +40,12 @@ if window():
     raise SystemExit("SGS already running. Aborting without interacting with it.")
 
 
-def wait_for(predicate, description):
-    for _ in range(240):
+def wait_for(predicate, description, seconds=24, *, watch_launcher=True):
+    for _ in range(10 * seconds):
         match = predicate()
         if match:
             return match
-        if child.poll() is not None:
+        if watch_launcher and child.poll() is not None:
             raise RuntimeError(f"Application closed during {description} with {child.returncode}")
         time.sleep(.1)
     panel = window()
@@ -169,6 +169,75 @@ def check_panel(client):
     print("Normal exit confirmed: no remaining SGS window, unchanged scorebook.")
 
 
+def live_upgrade(variables):
+    """Give the normal panel a lower test version. No substitute feed, key, transfer or installer."""
+    global child
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import build
+    import updater
+
+    assert not window()
+    updater.KEY = build.HERE.parent / "更新" / "public-key.txt"
+    release = updater.latest()
+    assert release.number == updater.VERSION
+    assert release.digest == hashlib.sha256(exe.read_bytes()).hexdigest()
+    book = base / "SGSGuandan" / "MVP" / "scorebook-v1.json"
+    scores = book.read_bytes()
+    target = base / "积分板 升级演练.exe"
+    files = build.runtime(None)
+    files.update(build.app_files())
+    files["sgs-version.txt"] = b"1.0.9"
+    llvm = Path(os.environ["PROGRAMFILES"]) / "LLVM" / "bin"
+    with tempfile.TemporaryDirectory() as temp:
+        folder = Path(temp)
+        payload = build.stage(folder, files)
+        raw = build.build(folder, str(llvm / "clang.exe"), str(llvm / "lld-link.exe"))
+        build.check_pe(raw, payload, files)
+        with target.open("xb") as output:
+            output.write(raw)
+    child = subprocess.Popen([target], cwd=base, env=variables)
+    try:
+        panel = wait_for(window, "lower-version panel")
+        def status(value):
+            return find_child(panel, None, "Static", value)
+
+        def offer():
+            if status("可更新至 " + release.number):
+                return dialog_ready(panel, 6, 7)
+
+        wait_for(lambda: status("v1.0.9"), "simulation version")
+        dismiss(panel, wait_for(offer, "automatic offer"), 7)
+        assert target.read_bytes() == raw and book.read_bytes() == scores
+        print("PASS automatic signed offer and defer on a lower-version test build", flush=True)
+        assert post(panel, 0x111, 104, control(panel, 104))
+        dismiss(panel, wait_for(offer, "manual offer"), 6)
+
+        def ready():
+            if status("校验通过，可以重启"):
+                return dialog_ready(panel, 6, 7)
+
+        confirmation = wait_for(ready, "GitHub download and embedded preflight", 180)
+        assert target.read_bytes() == raw and book.read_bytes() == scores
+        print("PASS live EXE download and self-test before the second confirmation", flush=True)
+        assert post(confirmation, 0x111, 6, control(confirmation, 6))
+        assert child.wait(timeout=75) == 0
+        panel = wait_for(window, "updated panel", watch_launcher=False)
+        assert status("v" + release.number) and status("已重新启动")
+        assert target.read_bytes() == exe.read_bytes()
+        backup, = base.glob("SGS-1.0.9-backup-*.exe")
+        assert backup.read_bytes() == raw and not list(base.glob(".sgs-upgrade-*"))
+        assert post(panel, 0x111, 103, control(panel, 103))
+        final = wait_for(lambda: dialog_ready(panel, 6, 7), "updated exit confirmation", watch_launcher=False)
+        assert post(final, 0x111, 6, control(final, 6))
+        wait_for(lambda: not window(), "updated app close", watch_launcher=False)
+        assert book.read_bytes() == scores
+        print("PASS normal Windows update UI installed the published executable, relaunched and preserved backup and scores")
+    finally:
+        if child.poll() is None:
+            child.terminate()
+            child.wait(timeout=10)
+
+
 def run_normal_launch():
     global child, base
     # The browser can remain open after the launcher exits. Its own temporary
@@ -206,6 +275,8 @@ def run_normal_launch():
         if client is not None and client.poll() is None:
             client.terminate()
             client.wait(timeout=10)
+    if os.environ.get("SGS_VERIFY_RELEASE_FEED") == "1" and sys.argv[2:] == ["--edge"]:
+        live_upgrade(variables)
 
 
 run_normal_launch()
