@@ -30,6 +30,19 @@ let score = URL(fileURLWithPath:CommandLine.arguments[1], isDirectory:true).appe
                 removeItem:key=>fixturePrefs.delete(key)
             }});
             window.sgsFixture=true;
+            if(window.SGSDevice==='desktop'&&!sessionStorage.getItem('fixture/checked')){
+              sessionStorage.removeItem('sgs/local-window/1');
+              window.fetch=async (path,options)=>{
+                const url=new URL(path);
+                if(url.pathname!=='/api/public'||options.method!=='GET'||options.headers['X-SGS-Invite'])throw Error('unexpected read');
+                const term={id:'a'.repeat(16),name:'新学期',demo:false};
+                const clubRoster=Array.from({length:27},(_,i)=>({id:'m-'+i,linked:true,role:i?'player':'teacher',
+                  name:i?'测试社员'+String.fromCharCode(64+i):'指导老师'}));
+                return new Response(JSON.stringify({public:true,publicPlayerNames:true,rosterVisibilityVersion:1,rev:2,
+                  role:'viewer',selected:term.id,clubRosterVersion:1,unifiedVersion:1,unifiedSeasonVersion:1,
+                  today:'2026-12-27',lan:'',bin:[],standings:[],terms:[term],term:{...term,first:5,teams:[],desks:[],clubRoster}}));
+              };
+            }
             window.fixturePaint={draws:0,flips:0,fallbacks:0,poses:[],aligned:true};
             // Hidden WKWebViews can suspend requestAnimationFrame even with scheduling enabled.
             // Let WebKit deliver frames first and record each timer-assisted frame separately.
@@ -582,6 +595,16 @@ let score = URL(fileURLWithPath:CommandLine.arguments[1], isDirectory:true).appe
     }
     func exercise() async throws {
         let host=desktop!, main=view(host)
+        set("WebKit named spectator first launch without credentials, then explicit local book")
+        try await wait(main,"window.sgsFixture && guest() && state.public && document.querySelectorAll('.u-standing.u-unplayed').length===26 && !document.querySelector('.u-standing strong,.u-standing .u-num,#joinCode')")
+        _=try await main.evaluateJavaScript("""
+          (()=>{const x=document.querySelector('[data-rank-search]');x.value='社员ｚ';x.dispatchEvent(new Event('input',{bubbles:true}));
+          sessionStorage.setItem('fixture/checked','1');return true})()
+          """)
+        try await wait(main,"document.querySelectorAll('.u-standing:not([hidden])').length===1 && document.querySelector('.u-standing:not([hidden]) .u-name').textContent==='测试社员Z'")
+        try await snap(main,"public_names")
+        try await click(main,"[data-action=club]")
+        try await click(main,"dialog[open] [data-action=clubLocal]")
         set("real index, native bridge, local.py, initial dashboard")
         try await wait(main,"window.sgsFixture && window.SGSDevice==='desktop' && typeof window.sgsCommand==='function' && document.querySelector('[data-action=winner]')")
         try await checkScene(main)

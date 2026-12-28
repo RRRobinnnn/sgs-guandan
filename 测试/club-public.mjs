@@ -27,6 +27,7 @@ function local(t){
     }),s.env);
     const data=await response.json();
     assert.match(response.headers.get('cache-control'),/no-store/);
+    assert.match(response.headers.get('x-robots-tag'),/noindex/);
     if(status)assert.equal(response.status,status,[route,body?.op,data.error].join(' '));
     if(response.status!==200)assert.deepEqual(Object.keys(data),['error']);
     return status?data:{status:response.status,data};
@@ -396,6 +397,95 @@ test('anonymous projections retain both rankings and table results without any p
   sql.prepare('UPDATE sgs_terms SET payload=? WHERE id=?').run(JSON.stringify(raw),term);
   const fail=await call('public',undefined,owner,503);
   assert.doesNotMatch(JSON.stringify(fail),/PRIVATE_MARKER/);
+});
+
+const namedMembers=directory.map((p,i)=>p.role==='player'?
+  {name:i===0?'Test Member':'合成社员'+String.fromCharCode(65+i),role:'player'}:p);
+
+test('owner can show registered players to everyone with no credentials or private fields, then revert live',async t=>{
+  const {call,write,read,state,open,editor,viewer,term,sql}=await room(t);
+  const roster=await write({op:'members',rev:state.rev,members:namedMembers});
+  const settings={op:'rosterVisibility',rev:roster.rev,publicPlayerNames:true,req:req()};
+  const prior=dataOf(sql);
+  assert.equal(roster.publicPlayerNames,false);
+  assert.equal(roster.rosterVisibilityVersion,1);
+  for(const code of [editor,viewer])await write(settings,code,403);
+  for(const v of [0,'false',null,{},undefined])await write({...settings,publicPlayerNames:v},undefined,400);
+  await write({...settings,rev:roster.rev-1},undefined,409);
+  await call('write',{...settings,term},undefined,401);
+  await call('public?publicPlayerNames=true',undefined,undefined,400);
+  assert.deepEqual(dataOf(sql),prior);
+  const enabled=await write(settings);
+  assert.equal(enabled.publicPlayerNames,true);
+  assert.equal(enabled.rev,roster.rev+1);
+  assert.deepEqual(enabled.term.members,roster.term.members);
+  assert.deepEqual((await write(settings)).term,enabled.term);
+  const page=await call('public?term='+term+'&after='+roster.rev);
+  for(const result of [page,await read(editor),await read(viewer)]){
+    assert.equal(result.publicPlayerNames,true);
+    assert.deepEqual(result.term.clubRoster.slice(0,26).map(p=>p.name),namedMembers.slice(0,26).map(p=>p.name));
+    assert.ok(result.term.clubRoster.slice(0,26).every(p=>!p.alias));
+    assert.ok(!result.term.members);
+    assert.doesNotMatch(JSON.stringify(result),/合成私有导师/);
+  }
+  assert.equal(page.role,'viewer');
+  assert.deepEqual(page.term.teams,[]);
+  const joined=await write({...open,rev:enabled.rev},editor);
+  const pairs=await write({op:'teams',teams:[{name:'私有队名',p1:'test   member',p2:'私有补位'}]});
+  const changed=await write({op:'uRename',player:joined.term.clubRoster[1].id,rev:pairs.rev,syncMember:true,name:'合成更正'});
+  const current=await call('public');
+  assert.equal(current.term.teams[0].p1,'Test Member');
+  assert.equal(current.term.clubRoster[1].name,'合成更正');
+  assert.deepEqual(current.term.unified.players,changed.term.unified.players);
+  assert.doesNotMatch(JSON.stringify(current),/私有|合成社员B|排桌员/);
+  const hidden=await write({...settings,rev:changed.rev,req:req(),publicPlayerNames:false});
+  const back=await call('public?after='+current.rev);
+  assert.equal(back.publicPlayerNames,false);
+  assert.doesNotMatch(JSON.stringify(back),/Test Member|合成社员|合成更正|私有/);
+  assert.deepEqual(hidden.term.unified,changed.term.unified);
+  assert.equal((await read(editor)).term.clubRoster[1].name,'合成更正');
+  assert.equal((await write(settings)).publicPlayerNames,false);
+  assert.equal((await call('public')).rev,hidden.rev);
+});
+
+test('the name setting stays with the approved roster and is not imported from a backup',async t=>{
+  const {write,call,owner,term,state}=await room(t);
+  const members=await write({op:'members',rev:state.rev,members:namedMembers});
+  const shown=await write({op:'rosterVisibility',rev:members.rev,publicPlayerNames:true});
+  const snap=await call('snapshot?term='+term,undefined,owner);
+  assert.doesNotMatch(JSON.stringify(snap),/publicPlayerNames|rosterVisibility/);
+  const imported=await call('snapshot',{snapshot:snap,name:'恢复副本',req:req(),rev:shown.rev},owner);
+  assert.equal(imported.publicPlayerNames,false);
+  assert.doesNotMatch(JSON.stringify(await call('public?term='+imported.term.id)),/合成社员|Test Member/);
+  assert.equal((await call('public?term='+term)).publicPlayerNames,true);
+  await write({op:'newTerm',name:'过期副本',copy:true,first:5,rev:members.rev},undefined,409);
+  const next=await write({op:'newTerm',name:'下一季',copy:true,first:5,rev:imported.rev});
+  assert.equal(next.publicPlayerNames,true);
+  assert.deepEqual(next.term.members,namedMembers);
+  const restart=await write({op:'restartTerm',term:next.term.id,rev:next.rev});
+  assert.equal(restart.publicPlayerNames,true);
+  const empty=await write({op:'newTerm',name:'空白',copy:false,first:5});
+  assert.equal(empty.publicPlayerNames,false);
+});
+
+test('public names never publish extra student details or independently registered private players',async t=>{
+  const {call,write,state,term,sql}=await room(t);
+  const flag={op:'rosterVisibility',publicPlayerNames:true};
+  await write({...flag,rev:state.rev},undefined,400);
+  const approved=await write({op:'members',rev:state.rev,members:namedMembers});
+  const shown=await write({...flag,rev:approved.rev});
+  for(const name of ['学号123456','班级高三','TestＸ１２３','电话 13000000000','ABC@example.com']){
+    await write({op:'members',rev:shown.rev,members:namedMembers.with(0,{role:'player',name})},undefined,400);
+  }
+  await write({op:'uPlayers',rev:shown.rev,names:['名册外的备注']});
+  const raw=JSON.parse(sql.prepare('SELECT payload FROM sgs_terms WHERE id=?').get(term).payload);
+  raw.members[1].name='误填学号123456';
+  raw.members[2].school='内部班级';
+  raw.unified.players.push({id:'c1ab111100000000',name:'曾经登记的私有姓名'});
+  sql.prepare('UPDATE sgs_terms SET payload=? WHERE id=?').run(JSON.stringify(raw),term);
+  const visible=await call('public');
+  assert.equal(visible.term.clubRoster[0].name,'Test Member');
+  assert.doesNotMatch(JSON.stringify(visible),/合成私有导师|误填|123456|名册外|内部班级|私有姓名/);
 });
 
 test('public semester selection never changes the live selection or reveals an archived term',async t=>{

@@ -28,7 +28,7 @@ const direct=async(path,body,who=key)=>{
  return res.json();
 };
 const first=await direct('read');
-const roster=Array.from({length:27},(_,i)=>({name:i?'虚构队员'+String(i).padStart(2,'0'):'虚构导师',role:i?'player':'teacher'}));
+const roster=Array.from({length:27},(_,i)=>({name:i?'虚构队员'+String.fromCharCode(64+i):'虚构导师',role:i?'player':'teacher'}));
 const seed=(await direct('write',{term:first.term.id,rev:first.rev,req:randomBytes(12).toString('hex'),op:'members',members:roster}));
 const access=(await direct('invites',{op:'issue',role:'editor'})).code;
 const browser=await chromium.launch({executablePath:process.env.CHROME||undefined,headless:true,
@@ -88,7 +88,11 @@ async function client(kind,width=1440,offline=false,invite=''){
    }
    const r=await worker.fetch(new Request(url,{method:q.method(),headers:q.headers(),body:q.postData()??undefined}),env);
    const bytes=Buffer.from(await r.arrayBuffer());
-   if(url.pathname==='/api/public')assert.doesNotMatch(bytes.toString(),/虚构队员|虚构导师|SGS-OWNER-|内部录入|现场复核/);
+   if(url.pathname==='/api/public'){
+     assert.match(r.headers.get('x-robots-tag'),/noindex/);
+     assert.doesNotMatch(bytes.toString(),/虚构导师|SGS-OWNER-|内部录入|现场复核|"members"/);
+     if(!JSON.parse(bytes).publicPlayerNames)assert.doesNotMatch(bytes.toString(),/虚构队员/);
+   }
    await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:bytes});
   }catch(e){if(!closing)errors.push(kind+' '+url.pathname+' '+e.message.slice(0,120));await route.abort().catch(()=>{})}
  });
@@ -145,6 +149,43 @@ try{
     await measure(p,label);
     await section(p,'tables');
    }
+   const names=roster.slice(1).map(p=>p.name);
+   const toggleNames=async enabled=>{
+     await section(admin,'people');
+     await click(admin,'un-visibility');
+     await click(admin,'un-visibilityConfirm');
+     await admin.waitForFunction(on=>state.publicPlayerNames===on&&!dialog.open,enabled);
+     await Promise.all([mobile,mac,windows].map(p=>p.waitForFunction(on=>state.publicPlayerNames===on,enabled)));
+   };
+   await toggleNames(true);
+   await click(admin,'term');
+   await click(admin,'newTerm');
+   assert.ok(await field(admin,'copy').isChecked());
+   assert.match(await admin.locator('dialog[open]').innerText(),/社员名册/);
+   assert.match(await admin.locator('dialog[open]').innerText(),/公开姓名/);
+   await admin.locator('dialog[open] [data-action=cancel]').last().click();
+   await section(admin,'tables');
+   for(const [p,label] of [[mobile,'phone'],[mac,'mac'],[windows,'windows']]){
+     await p.reload();
+     await p.waitForFunction(()=>guest()&&state.public&&state.publicPlayerNames);
+     assert.equal(await p.locator('#joinCode').count(),0);
+     assert.deepEqual(await p.locator('.u-unplayed .u-name').allTextContents(),names);
+     assert.equal(await p.locator('.u-unplayed .u-num,.u-unplayed strong,.u-alias').count(),0);
+     assert.equal(await button(p,'un-visibility').count(),0);
+     await measure(p,'public-names-'+label);
+     const search=p.locator('[data-rank-search]');
+     await search.fill('虚构 队员ｚ');
+     assert.deepEqual(await p.locator('.u-standing:visible .u-name').allTextContents(),[names.at(-1)]);
+     await search.fill('无匹配项');
+     assert.ok(await p.locator('[data-rank-empty]').isVisible());
+     await search.fill('');
+     await section(p,'people');
+     assert.equal(await button(p,'un-visibility').count(),0);
+     assert.deepEqual(await p.locator('.u-member strong').allTextContents(),names);
+     assert.doesNotMatch(await p.locator('body').innerText(),/虚构导师|公开代号/);
+     await section(p,'tables');
+   }
+   console.log('PASS public names on fresh web, Mac and Windows without login, no invented ranks.');
    await click(admin,'un-draw');
    const seats=admin.locator('select[data-seat]');
    assert.equal(await seats.count(),26);
@@ -172,7 +213,6 @@ try{
    await other.p.waitForFunction(()=>cloudRole==='editor'&&T.unified?.matches.length===4);
    assert.ok(await other.p.evaluate(()=>!params.has('join')&&!location.hash));
    assert.equal(await button(other.p,'un-draw').count(),1);
-   const names=roster.slice(1).map(p=>p.name);
    const assigned=await admin.evaluate(()=>T.unified.players);
    const txNames=await admin.evaluate(()=>T.unified.matches.at(-1).players.map(id=>T.unified.players.find(p=>p.id===id).name));
    for(const p of [windows,other.p]){
@@ -213,7 +253,18 @@ try{
    assert.equal(reference.filter(([,n])=>n).length,6);
    for(const p of [mobile,mac,windows])assert.deepEqual(await scores(p),reference);
    await section(mobile,'rank');await measure(mobile,'scores');
-   await section(mobile,'history');assert.equal(await mobile.locator('.u-record').count(),4);
+   await click(mobile,'un-mode','[data-key=tx]');
+   const search=mobile.locator('[data-rank-search]');
+   await search.fill(txNames[3]);
+   const found=mobile.locator('.u-standing:visible');
+   assert.equal(await found.count(),1);
+   assert.equal(await found.locator('.u-num').innerText(),'4');
+   await found.locator('.u-name').click();
+   assert.ok((await mobile.locator('dialog[open]').innerText()).includes(txNames[3]));
+   await mobile.locator('dialog[open] [data-action=cancel]').last().click();
+   await search.fill('');
+   await click(mobile,'un-mode','[data-key=all]');
+   await section(mobile,'history');assert.equal(await mobile.locator('#root .u-record').count(),4);
    await section(mobile,'people');assert.equal(await mobile.locator('.u-member').count(),26);
    assert.equal(await mobile.locator('.u-pending').count(),8);
    await mobile.setViewportSize({width:320,height:680});await measure(mobile,'smallest');
@@ -229,7 +280,8 @@ try{
    await other.p.waitForFunction(()=>guest()&&state.public);
    assert.equal(await button(other.p,'un-round').count(),0);
    assert.deepEqual(await scores(other.p),reference);
-   await noNames(other.p);
+   assert.deepEqual(await other.p.evaluate(()=>T.clubRoster.filter(p=>p.role==='player').map(p=>p.name)),names);
+   assert.doesNotMatch(await other.p.evaluate(()=>JSON.stringify([T,sessionStorage,localStorage])),/虚构导师|内部录入|现场复核/);
    console.log('PASS names on two scorer screens, search by name, phone countersign and offline logout without replay.');
    const down=await client('windows',1240,true);
    assert.equal(down.localReads,0);
@@ -252,15 +304,21 @@ try{
    await click(windows,'club');await click(windows,'clubLeave');
    await windows.waitForFunction(()=>guest()&&state.public);
    assert.equal(await windows.evaluate(()=>sessionStorage.getItem('sgs/online-session/1')),null);
-   await noNames(windows);
    assert.deepEqual(await scores(windows),reference);
    await mobile.waitForFunction(rev=>state.rev===rev,await admin.evaluate(()=>state.rev));
-   assert.doesNotMatch(await mobile.locator('body').innerText(),/虚构队员/);
+   assert.equal(await mobile.locator('.u-member[data-id="'+pid+'"] strong').innerText(),'虚构队员姓名更正');
+   await click(mobile,'un-profile','[data-id="'+pid+'"]');
+   await toggleNames(false);
+   await mobile.locator('dialog[open]').waitFor({state:'detached'});
+   for(const p of [mobile,mac,windows]){
+     await noNames(p);
+     assert.deepEqual(await scores(p),reference);
+   }
    await click(admin,'club');await click(admin,'clubLeave');
    await admin.waitForFunction(()=>guest()&&state.public);
    await admin.reload();await admin.waitForFunction(()=>guest()&&state.public);
    assert.doesNotMatch(await admin.locator('body').innerText(),/虚构队员|虚构导师/);
-   assert.deepEqual(writes.map(x=>x[2]),['uDraw','uRound','uRound','uConfirm','uRename']);
+   assert.deepEqual(writes.map(x=>x[2]),['rosterVisibility','uDraw','uRound','uRound','uConfirm','uRename','rosterVisibility']);
    assert.deepEqual(errors,[]);assert.deepEqual(noises,[]);
    console.log('PASS automatic read-only web, Mac, Windows and existing local admin. 18 of 26 played, no teacher or absent player scored. Roles, reload and reconnect passed.');
  }

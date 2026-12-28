@@ -1,5 +1,6 @@
 // Build embeds the exact static client shipped with the two desktop applications.
 const securityHeaders={
+ 'X-Robots-Tag':'noindex, nofollow, noarchive, nosnippet, noimageindex',
  'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'microphone=(), camera=(), geolocation=()',
  'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; form-action 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; connect-src 'self'",
 };

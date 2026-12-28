@@ -1,7 +1,7 @@
 {
   "name": "sgs-guandan",
-  "version": "2.2.0",
-  "macBuild": 10,
+  "version": "2.2.1",
+  "macBuild": 11,
   "private": true,
   "description": "SGS 联赛积分板，掼蛋固定搭档与掼蛋、德州个人综合赛",
   "engines": {

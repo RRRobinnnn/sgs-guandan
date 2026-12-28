@@ -310,7 +310,8 @@ async function clubAction(action,d){
    const url=clubBase()+'/';
    return show('分享赛况','<div class="cloudInviteQr">'+qrSVG(url).replace('本桌手机记分二维码','社团公开赛况二维码')+
      '<p>扫码查看社员、比分和排名</p><code>'+esc(url)+'</code></div>'+
-     '<p class="hint">任何人都可以查看。链接仅含公开网址，不含登录身份或邀请码。</p>'+
+     '<p class="hint">'+(state.selected!==T.id?'链接打开社团当前学期，按该学期的设置显示姓名或代号。':
+       state.publicPlayerNames===true?'任何人打开链接都能看到本学期社员姓名和成绩。':'任何人都可以查看。')+'链接仅含公开网址，不含登录身份或邀请码。</p>'+
      '<div class="formBtns">'+btn('cancel','关闭','outline')+btn('clubShareCopy','复制链接','gold')+'</div>','clubDialog');
  }
  if(action==='clubShareCopy'&&isClub()){

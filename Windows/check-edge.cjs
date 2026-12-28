@@ -23,11 +23,11 @@ async function main(){
    assert.equal(request.method(),'GET');
    assert.equal(request.headers()['x-sgs-invite'],undefined);
    const term={id:'a'.repeat(16),name:'新学期',demo:false},clubRoster=Array.from({length:27},(_,i)=>({
-     id:'m-'+i,role:i?'player':'teacher',name:'测试席'+i,alias:'测试席'+i,linked:true
+     id:'m-'+i,role:i?'player':'teacher',name:i?'测试社员'+String.fromCharCode(64+i):'指导老师',linked:true
    }));
    publicReads++;
    await route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{
-     public:true,role:'viewer',rev:4,selected:term.id,clubRosterVersion:1,unifiedVersion:1,unifiedSeasonVersion:1,
+     public:true,publicPlayerNames:true,rosterVisibilityVersion:1,role:'viewer',rev:4,selected:term.id,clubRosterVersion:1,unifiedVersion:1,unifiedSeasonVersion:1,
      today:'2026-12-27',lan:'',bin:[],standings:[],terms:[term],term:{...term,first:5,teams:[],desks:[],clubRoster}
    }});
  });
@@ -50,9 +50,15 @@ async function main(){
  step='shared standings without a login';
  await app.locator('body[data-club=viewer] .u-room').waitFor();
  assert.ok(publicReads>0&&await app.evaluate(()=>guest()&&state.public&&!T.demo&&T.clubRoster.length===27));
+ assert.equal(await app.locator('.u-standing.u-unplayed').count(),26);
+ assert.equal(await app.locator('.u-standing strong,.u-standing .u-num,#joinCode').count(),0);
+ await app.locator('[data-rank-search]').fill('社员ｚ');
+ assert.deepEqual(await app.locator('.u-standing:visible .u-name').allTextContents(),['测试社员Z']);
+ console.log('PASS Edge: public names and search on a clean start without login or invented scores.');
  await act('un-section','[data-key=people]').click();
  assert.equal(await app.locator('.u-member').count(),26);
  assert.equal(await app.locator('.u-teacher').count(),1);
+ assert.equal(await act('un-visibility').count(),0);
  assert.equal(await act('un-draw').count(),0);
  console.log('PASS Edge: shared roster on default launch, 26 players and one teacher, anonymous read-only.');
  // Let the native panel check the untouched local file before the UI creates any teams.

@@ -16,7 +16,7 @@ const unifiedEditOps = ['uOpen','uDraw','uRound','uConfirm','uHold'];
 const seasonOps = ['uReview','uSeal','uReopen'];
 const unifiedOps = new Set([...unifiedEditOps,...seasonOps,'uPlayers','uRename','uTarget','uResume','uCorrect','uVoid','uRestore','uPenalty']);
 const editOps = new Set([...unifiedEditOps,'teams','open','quickPair','round','add','batch','edit','void','restore','close']);
-const ownerOps = new Set([...editOps,...unifiedOps, 'members','newTerm','select','renameTerm','rule','restartTerm','archiveTerm',
+const ownerOps = new Set([...editOps,...unifiedOps, 'members','rosterVisibility','newTerm','select','renameTerm','rule','restartTerm','archiveTerm',
   'rename','retire','replacePair','archiveTeam','archiveDesk','restoreItem','plan','reopen','move']);
 
 class Refusal extends Error {
@@ -147,6 +147,18 @@ function memberList(rows) {
     names.add(id);
     return {name,role:row.role};
   });
+}
+// A roster row is a name, never a free-form school record. Check on both
+// publication and projection so an older malformed row cannot expose its text.
+function publishablePlayer(name) {
+  if(typeof name!=='string'||!name.trim()||Array.from(name).length>16||unsafeLabel(name))return false;
+  const value=name.normalize('NFKC');
+  return /^[\p{L}\p{M} .·・'’-]+$/u.test(value)&&/\p{L}/u.test(value)&&
+    !/(?:学号|班级|年级|电话|手机|身份[证證]|联系方[式法]|[初高][一二三四].*班)/u.test(key(name));
+}
+function checkPublicRoster(t) {
+  check((t.members||[]).every(p=>p.role!=='player'||publishablePlayer(p.name)),
+    '请核对社员姓名，只填姓名，不要填写学号、班级或联系方式。');
 }
 function updateMembers(t,rows) {
   const members=memberList(rows);
@@ -766,13 +778,16 @@ function changeUnified(t,b,rev,scope) {
 
 async function change(db,book,b,scope) {
   const {catalog,rev,term:t}=book, op=b.op;
+  const entry=get(catalog.terms,t.id);
   const select=term=>{
     book.term=term;
     book.selected=term.id;
   };
-  const append=term=>{
+  const append=(term,copyNames=false)=>{
     check(catalog.terms.length+catalog.archived.length<100,'学期存储已满，请联系负责人。',409);
-    catalog.terms.push(summary(term));
+    const next=summary(term);
+    if(copyNames&&entry.publicPlayerNames===true)next.publicPlayerNames=true;
+    catalog.terms.push(next);
     select(term);
   };
   if (unifiedOps.has(op)) {
@@ -784,8 +799,9 @@ async function change(db,book,b,scope) {
   else if (op==='newTerm') {
     const name=label(b.name,32);
     check(b.copy===undefined||typeof b.copy==='boolean','复制选项不正确。');
+    if(b.copy&&Object.hasOwn(b,'rev'))current(rev,b);
     uniqueTerm(catalog,name);
-    append(copyTerm(t,name,b.first,b.copy));
+    append(copyTerm(t,name,b.first,b.copy),b.copy);
   } else if (op==='select') select(t);
   else if (op==='renameTerm') {
     check(b.before===t.name,'这个学期已改名，请重新确认。',409);
@@ -802,7 +818,7 @@ async function change(db,book,b,scope) {
     if (op==='restartTerm') {
       const next=copyTerm(t,t.name,t.first,true);
       if (t.calendar && next.teams.length>=2) next.calendar=calendar(next.teams,t.calendar.rounds[0].day);
-      append(next);
+      append(next,true);
     } else if (!catalog.terms.length) append(fresh('新学期'));
     else {
       book.selected=catalog.terms.at(-1).id;
@@ -829,6 +845,12 @@ async function change(db,book,b,scope) {
     check(!ruleLocked(t),'本学期已经记过分，不能修改规则。另建学期可更换分值。',409);
     t.first=b.first;
     for (const m of t.desks) m.version++;
+  } else if (op==='rosterVisibility') {
+    current(rev,b);
+    check(typeof b.publicPlayerNames==='boolean','请选择是否公开本学期的社员姓名。');
+    // Keep publication consent out of term snapshots and restored copies.
+    if(b.publicPlayerNames)entry.publicPlayerNames=true;
+    else delete entry.publicPlayerNames;
   } else if (op==='members') {
     current(rev,b);
     updateMembers(t,b.members);
@@ -844,6 +866,7 @@ async function change(db,book,b,scope) {
     check(equal(b.roster,t.teams.filter(available).map(x=>x.id)),'名单有变化，请重新核对。',409);
     t.calendar=calendar(t.teams,b.day);
   } else changeDesk(t,b,rev,scope);
+  if(entry.publicPlayerNames===true&&['members','uRename','rosterVisibility'].includes(op))checkPublicRoster(t);
 }
 
 // Initialization is parameterized and atomic. Two first-time visits select only one initial term.
@@ -894,13 +917,12 @@ function publicTime(at){
   publicCheck(typeof at==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(at)&&Number.isFinite(Date.parse(at)));
   return at;
 }
-async function clubDirectory(t,scope,env){
+async function clubDirectory(t,scope,env,publicPlayerNames=false){
   const rows=clubEntries(t),names=new Set(rows.map(p=>key(p.name)));
   const extra=new Set(t.teams.flatMap(x=>[key(x.p1),key(x.p2)]).filter(name=>!names.has(name)));
   const aliases=new Map(),secret=env?.SGS_OWNER_HASH;
   publicCheck(typeof secret==='string'&&/^[a-f0-9]{64}$/.test(secret));
-  // Use a keyed, domain-separated public code. No raw name, school number or
-  // unkeyed name digest is sent to visitors, even for people who have not played.
+  // Unlisted people, teachers and private terms retain their opaque labels.
   if(names.size||scope==='public'&&extra.size){
     const signer=await crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
     // Process the directory first so legacy-only names cannot displace an existing code.
@@ -932,6 +954,11 @@ async function clubDirectory(t,scope,env){
     publicCheck(role==='player'||role==='teacher');
     if(!/^m-\d+$/.test(id))publicId(id);
     const alias=aliases.get(key(name));
+    if(publicPlayerNames&&linked&&role==='player'&&publishablePlayer(name)){
+      // Use the exact same approved spelling in legacy teams and personal rankings.
+      aliases.set(key(name),name);
+      return {id,name,role,linked};
+    }
     // Scorers need the current roster for check-in, including players with no matches.
     const rosterPlayer=scope==='editor'&&linked&&role==='player';
     const nickname=!linked&&!id.startsWith(privateSignup)&&(scope==='editor'||played?.has(id));
@@ -989,7 +1016,8 @@ async function publicView(book,env){
   const base={role:'viewer',public:true,clubRosterVersion:1,rev:book.rev,today:today(),selected:publicId(book.selected),lan:''};
   if(book.unchanged)return {...base,unchanged:true};
   const t=book.term;
-  const {clubRoster,aliases}=await clubDirectory(t,'public',env);
+  const publicPlayerNames=get(book.catalog.terms,t.id).publicPlayerNames===true;
+  const {clubRoster,aliases}=await clubDirectory(t,'public',env,publicPlayerNames);
   const terms=book.catalog.terms.map(({id,name},i)=>({id:publicId(id),name:publicSemester(name,i,aliases),demo:false}));
   const active=get(terms,t.id);
   score(t.first,'A2');
@@ -1007,7 +1035,7 @@ async function publicView(book,env){
     }))};
   }
   if(t.unified)term.unified=publicUnified(t.unified,aliases);
-  return {...base,term,terms,unifiedVersion:1,unifiedSeasonVersion:1,...(term.unified?{serverTime:now()}:{}),
+  return {...base,term,terms,publicPlayerNames,rosterVisibilityVersion:1,unifiedVersion:1,unifiedSeasonVersion:1,...(term.unified?{serverTime:now()}:{}),
     standings:standings(term),ruleLocked:ruleLocked(term),bin:[],warning:''};
 }
 async function readPublic(env,params){
@@ -1022,7 +1050,8 @@ async function readPublic(env,params){
 async function view(book,scope,env) {
   if (book.unchanged) return book;
   const {_bin=[],_order,...term}=book.term;
-  const {clubRoster,played}=await clubDirectory(term,scope,env);
+  const publicPlayerNames=get(book.catalog.terms,term.id).publicPlayerNames===true;
+  const {clubRoster,played}=await clubDirectory(term,scope,env,publicPlayerNames);
   term.clubRoster=clubRoster;
   if(scope!=='owner')delete term.members;
   if(scope!=='owner'&&term.unified){
@@ -1043,7 +1072,7 @@ async function view(book,scope,env) {
     .map(({id,kind,name,when,games,individual})=>({id,kind,name,when,games,...(individual!=null?{individual}:{})}))
     .reverse().sort((a,b)=>b.when.localeCompare(a.when)) : [];
   return {role:scope,unifiedVersion:1,unifiedSeasonVersion:1,clubRosterVersion:1,today:today(),...(term.unified?{serverTime:now()}:{}),
-    rev:book.rev,selected:book.selected,term,terms:book.catalog.terms,
+    rev:book.rev,selected:book.selected,term,terms:book.catalog.terms,publicPlayerNames,rosterVisibilityVersion:1,
     standings:standings(term),bin,ruleLocked:ruleLocked(book.term),warning:'',lan:''};
 }
 

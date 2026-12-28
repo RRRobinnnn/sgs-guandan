@@ -10,8 +10,10 @@ const SGSLeague=(()=>{
   const term=()=>T.unified||{schema:1,target:8,players:[],matches:[]};
   // Roster-only ids are valid for the current revision's draw. They never enter the score projection.
   const clubList=()=>!mobile&&state.clubRosterVersion===1&&Array.isArray(T.clubRoster);
+  const named=()=>clubList()&&state.publicPlayerNames===true;
+  const canSetNames=()=>cloudAdmin()&&clubList()&&state.rosterVisibilityVersion===1;
   const entrants=()=>clubList()?T.clubRoster.filter(p=>p.role==='player'):term().players;
-  const aliasTag=p=>p.alias&&p.alias!==p.name?'<small class="u-alias">公开代号 '+esc(p.alias)+'</small>':'';
+  const aliasTag=p=>p.alias&&p.alias!==p.name&&!(named()&&p.role==='teacher')?'<small class="u-alias">公开代号 '+esc(p.alias)+'</small>':'';
   const linkedMember=id=>clubList()&&T.clubRoster.some(p=>p.id===id&&p.role==='player'&&p.linked);
   const allowRename=id=>owner()&&writable()&&term().players.some(p=>p.id===id)&&
     (!clubList()||T.clubRoster.some(p=>p.id===id&&p.role==='player'));
@@ -36,7 +38,8 @@ const SGSLeague=(()=>{
     'sideNav u-link'+(tab==='unified'?' current':''),{to:'unified'},a11y('综合赛 · 掼蛋与德州')+(tab==='unified'?' aria-current="page"':''));
   ICONS.layers='<path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5"/>';
   let section='tables',selectedID='',mode='all',listFilter='all',visible=40,screen=false,link=null,lastBy='',aiReply=null;
-  const reset=()=>{section='tables';selectedID='';mode='all';listFilter='all';visible=40;screen=false;link=null;lastBy='';aiReply=null};
+  let rankQuery='',wasNamed=false;
+  const reset=()=>{section='tables';selectedID='';mode='all';listFilter='all';visible=40;screen=false;link=null;lastBy='';aiReply=null;rankQuery=''};
   function tip(text){return '<p class="u-tip">'+text+'</p>'}
   function panel(title,body,extra=''){
     return '<section class="u-panel"><div class="u-heading"><h2>'+title+'</h2>'+extra+'</div>'+body+'</section>';
@@ -72,7 +75,7 @@ const SGSLeague=(()=>{
       (state.public?btn('club','登录记分','outline'):btn('export',icon('download',16)+'导出成绩','outline'))+'</div></div>'+
       choices('section',section,{tables:'比赛现场',rank:'个人榜',history:'比赛记录',people:'社员',stats:'公平性复盘',...(seasonTools()?{season:'期末结算'}:{})})+
       (stage.locked&&section!=='season'?stageNotice(stage):'')+
-      (section==='tables'?(stage.locked?ranking(b):(on.length?tables(on):
+      (section==='tables'?(stage.locked?ranking(b):(on.length?tables(on):named()&&viewing()&&count?'':
         '<div class="u-hero"><div><small>掼蛋 × 德州　/　个人赛</small><h2>'+(clubList()&&!writable()?'综合赛现场':'今天，想打哪一场？')+'</h2>'+
         '<p>掼蛋四局，德州上下两段。每人每天一场正式赛。</p><div class="u-actions">'+openButtons(true)+
         '</div></div><div class="u-metrics">'+(clubList()?stat(T.clubRoster.length,'名册人数'):stat(count,'社员'))+stat(done,'已确认正式赛')+stat(u.target,'评奖场次')+'</div></div>'+start(count))+ranking(b,false,true)):
@@ -93,24 +96,53 @@ const SGSLeague=(()=>{
     return panel('按到场人数开桌',tip('只点选今天到场的人，4 人即可开一桌。掼蛋每桌 4 人，德州 4 至 8 人。例如 18 人到场，12 人开三桌掼蛋，6 人开一桌德州。')+
       '<div class="u-actions">'+actionBtn('roster','查看社员名单')+actionBtn('section','查看历史',{key:'history'})+btn('nav','原掼蛋联赛','outline',{to:'home'})+'</div>');
   }
+  function filterRanks(input){
+    rankQuery=input.value;
+    const q=norm(rankQuery),panel=input.closest('.u-panel');
+    let shown=0;
+    for(const row of $$('.u-standing',panel)){
+      row.hidden=!!q&&!norm($('.u-name',row).textContent).includes(q);
+      if(!row.hidden)shown++;
+    }
+    $('[data-rank-empty]',panel).hidden=shown>0;
+    $('[data-rank-count]',panel).textContent=q?'找到 '+shown+' 人':'共 '+shown+' 人';
+  }
+  root.addEventListener('input',e=>{
+    if(e.target.matches('[data-rank-search]'))filterRanks(e.target);
+  });
   function ranking(b,cast=false,compact=false){
     const kind=compact?'all':mode, single=kind!=='all';
     const list=single?b.singles(kind):b.rows.filter(p=>p.n||p.pending);
     const tabs=compact?actionBtn('section','全部榜单',{key:'rank'}):choices('mode',kind,{all:'综合',gd:'掼蛋',tx:'德州'});
-    if(!list.length)return panel('个人榜',blank('等待第一份成绩','正式赛完成复核后自动更新。交流赛不计入排名。'),tabs);
-    const title=single?titles[kind]+'个人榜':'个人综合榜';
-    const rows=(compact?list.slice(0,5):list).map(r=>{
+    const lookup=named()&&!cast&&entrants().length>0;
+    if(!list.length&&!lookup)return panel('个人榜',blank('等待第一份成绩','正式赛完成复核后自动更新。交流赛不计入排名。'),tabs);
+    const title=single?titles[kind]+'个人榜':lookup&&!list.length?'社员与个人榜':'个人综合榜';
+    const rows=(compact&&!lookup?list.slice(0,5):list).map(r=>{
       const score=single?mean(r[kind]):r.score,count=single?r[kind].length:r.n;
-      return '<div class="u-standing"><span class="u-num">'+(r.rank||'·')+'</span>'+
+      return '<div class="u-standing" data-id="'+esc(r.id)+'"><span class="u-num">'+(r.rank||'·')+'</span>'+
         actionBtn('profile',esc(r.name),{id:r.id},'u-name')+'<span class="u-count">'+(single?'正式赛':r.group)+' · '+count+' 场'+
-        (!single&&r.pending?' · '+r.pending+' 待核':'')+'</span><strong>'+num(score)+'</strong></div>';
+        (!single&&r.pending?' · '+r.pending+' 待核':'')+'</span><strong>'+num(lookup&&!count?null:score)+'</strong></div>';
     }).join('');
-    return panel(title,tip(single?'单项按全部正式赛的场均排列，含超额场次。少量比赛的场均波动大，评奖请看综合正式榜。':threshold()+'。每组独立排名，待核先占位，按未舍入分值排序。')+rows,tabs);
+    const hint=single?'单项按全部正式赛的场均排列，含超额场次。少量比赛的场均波动大，评奖请看综合正式榜。':threshold()+'。每组独立排名，待核先占位，按未舍入分值排序。';
+    if(!lookup)return panel(title,tip(hint)+rows,tabs);
+    // Filter only the rendered rows. A search must never change a player's rank.
+    const shown=new Set(list.map(p=>p.id));
+    const others=entrants().filter(p=>!shown.has(p.id)).map(p=>{
+      const events=b.people.get(p.id)?.events||[];
+      const caption=events.length?actionBtn('profile',esc(p.name),{id:p.id},'u-name'):'<span class="u-name">'+esc(p.name)+'</span>';
+      const note=!events.length?'尚未入赛':single&&events.some(e=>e.m.game===kind&&e.use==='待核')?'待核':'暂无'+(single?titles[kind]:'')+'正式成绩';
+      return '<div class="u-standing u-unplayed" data-id="'+esc(p.id)+'">'+caption+'<small>'+note+'</small></div>';
+    }).join('');
+    const search='<div class="u-rank-filter"><label class="nameQuery">'+icon('search',16)+
+      '<input id="uRankSearch" type="search" data-rank-search aria-label="按姓名查找社员" placeholder="输入姓名查排名" enterkeyhint="search" autocomplete="off" spellcheck="false" maxlength="32" value="'+esc(rankQuery)+'"></label>'+
+      '<small data-rank-count role="status"></small></div>';
+    return panel(title,search+tip(list.length?hint:'正式赛复核后自动更新。未参赛的社员不计分、不排名。')+rows+
+      '<div class="u-waiting">'+others+'</div><p data-rank-empty hidden class="u-tip">没有匹配的社员，请核对姓名。</p>',tabs);
   }
   function profile(id){
     const p=board(term()).people.get(id);
     if(!p)return;
-    show(p.name+' · 个人战绩','<div class="u-summary">'+stat(num(p.score),'综合积分')+stat(num(mean(p.gd)),'掼蛋场均')+
+    show(p.name+' · 个人战绩','<div class="u-summary">'+stat(num(named()&&!p.n?null:p.score),'综合积分')+stat(num(mean(p.gd)),'掼蛋场均')+
       stat(num(mean(p.tx)),'德州场均')+'</div>'+tip(p.group+' · 计入 '+p.n+' 场 · 待核 '+p.pending+' 场')+
       p.events.slice().reverse().map(({m,value,use})=>'<div class="u-record">'+actionBtn('detail',m.day+'　'+pageTitle(m),stampFor(m),'u-name')+
       '<span>'+use+'</span><b>'+num(value)+'</b></div>').join('')+(allowRename(id)?actionBtn('rename',linkedMember(id)?'更正社员姓名':'修改昵称',{id}):''),'u-dialog');
@@ -124,9 +156,10 @@ const SGSLeague=(()=>{
       return actionBtn('profile',caption+'<small>'+info+' · 查看战绩</small>',{id:p.id},'u-member u-player');
     }).join('');
     const controls=(writable()&&roster.length>=4?actionBtn('draw','到场分桌',{},'dark'):'')+
-      (owner()&&writable()?actionBtn('add','登记社员')+(clubList()&&cloudAdmin()?btn('editMembers','编辑社团名单','outline'):''):'');
+      (owner()&&writable()?actionBtn('add','登记社员')+(clubList()&&cloudAdmin()?btn('editMembers','编辑社团名单','outline'):''):'')+
+      (canSetNames()?actionBtn('visibility',named()?'改用公开代号':'公开社员姓名',{term:T.id,rev:state.rev,show:named()?0:1}):'');
     const info=clubList()?'名册共 '+T.clubRoster.length+' 人，含 '+roster.length+' 名社员和 '+teachers.length+' 位指导老师。'+
-      (cloudAdmin()?'姓名下方是公开代号，请单独告知本人。':'凭公开代号查战绩，代号可向管理员查询。')+
+      (named()?'本学期社员姓名和成绩无需登录即可查看。':viewing()?'凭公开代号查战绩，代号可向管理员查询。':'访客看到的是姓名下方的公开代号。')+
       (writable()?'到场分桌时可直接点选名单中的社员，首次开桌时自动登记。':'')+
       '未参赛的社员不计分。':'公开昵称不能重复。改名保留编号和历史成绩。';
     return panel('社员名单 · '+roster.length+' 人',tip(info)+
@@ -280,6 +313,16 @@ const SGSLeague=(()=>{
   let clockTimer;
   function mounted(){
     clearInterval(clockTimer);
+    if(wasNamed&&!named()){
+      rankQuery='';
+      if(viewing()){
+        if(dialog.open)dialog.close();
+        dialog.replaceChildren();
+      }
+    }
+    wasNamed=named();
+    const search=$('[data-rank-search]',root);
+    if(search)filterRanks(search);
     const displaying=tab==='unified'&&!projecting;
     if(!displaying)screen=false;
     document.body.classList.toggle('u-full',displaying&&screen);
@@ -389,7 +432,7 @@ const SGSLeague=(()=>{
   const reasonField=()=>field('reason','处理原因','','填写已核实的情况，不含隐私或凭据','required maxlength="100"');
   function attendanceSearch(count){
     return count>8?'<div class="u-filter"><input type="search" data-person-search aria-label="查找社员" placeholder="'+
-      (clubList()?'姓名或代号':'查找社员')+'" autocomplete="off" maxlength="32"><label class="tick"><input type="checkbox" data-only-checked>只看已选</label></div>':'';
+      (clubList()&&!named()?'姓名或代号':'查找社员')+'" autocomplete="off" maxlength="32"><label class="tick"><input type="checkbox" data-only-checked>只看已选</label></div>':'';
   }
   function filterAttendance(f){
     const search=$('[data-person-search]',f);
@@ -965,6 +1008,20 @@ const SGSLeague=(()=>{
     if(k==='more'){visible+=40;return render()}
     if(k==='pick'){selectedID=d.match;return render()}
     if(k==='profile')return profile(d.id);
+    if(k==='visibility'||k==='visibilityConfirm'){
+      if(!canSetNames())return explain('只有管理员可更改姓名显示范围。');
+      const publish=!named();
+      if(d.term!==T.id||Number(d.rev)!==state.rev||d.show!==(publish?'1':'0')){
+        if(dialog.open)dialog.close();
+        return explain('学期或名单已更新，请重新核对后再操作。');
+      }
+      if(k==='visibility')return confirmBox(publish?'公开社员姓名？':'改回公开代号？',
+        '「'+T.name+'」'+(publish?'的社员姓名和战绩将对所有打开链接的人可见，无需登录。请先核对名单和公开范围。指导老师不公开姓名。':
+        '的公开页面将改用代号。管理员和记分员仍能看到社员姓名，已有成绩不变。'),
+        'un-visibilityConfirm',publish?'确认公开姓名':'确认改用代号',{term:T.id,rev:state.rev,show:d.show},publish);
+      if(!dialog.open||!$('[data-action=un-visibilityConfirm]',dialog))return;
+      return write({op:'rosterVisibility',publicPlayerNames:publish,rev:Number(d.rev)},publish?'已公开本学期社员姓名。':'已改用公开代号。');
+    }
     const m=match(d.match);
     if(d.match&&(!m||m.version!==Number(d.v))){
       if(dialog.open)dialog.close();
@@ -995,7 +1052,7 @@ const SGSLeague=(()=>{
       const p=term().players.find(p=>p.id===d.id);
       if(linkedMember(d.id))return simpleForm('更正社员姓名','uRename','<input type="hidden" name="player" value="'+p.id+'">'+
         field('name','名册姓名',p.name,'','required maxlength="16"')+
-        tip('同步更新名册和综合赛。保留原编号、历史成绩与当天参赛限制。公开代号会更新，请单独告知本人。固定搭档的历史姓名保持原样。'),'确认更正');
+        tip('同步更新名册和综合赛。保留原编号、历史成绩与当天参赛限制。'+(named()?'更正后的社员姓名无需登录即可查看。':'公开代号会更新，请单独告知本人。')+'固定搭档的历史姓名保持原样。'),'确认更正');
       if(p)simpleForm('修改参赛昵称','uRename','<input type="hidden" name="player" value="'+p.id+'">'+
         field('name','公开昵称',p.name,'','required maxlength="16"')+tip('编号与历史成绩保留，所有比赛同步更新昵称。'),'保存昵称');
       return;

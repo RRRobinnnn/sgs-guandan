@@ -448,10 +448,13 @@ function termList(){
 function newTerm(){
   const month=Number(state.today.slice(5,7)),y=Number(state.today.slice(0,4));
   const name=month<2? (y-1)+' 年秋季':y+(month<8?' 年春季':' 年秋季');
+  const reuse=[T.members?.length&&'社员名册',T.teams.some(t=>!t.retired)&&'在用搭档',T.unified&&'综合赛名单与场次设置'].filter(Boolean);
+  const share=state.publicPlayerNames===true&&T.members?.length;
   show('新建空白学期',form('newTerm',field('name','学期名称',state.terms.some(t=>t.name===name)?'':name,'例如 2027 年春季','required maxlength="32" autofocus')+
     '<label>本学期计分规则<select name="first">'+[5,4,6].map(f=>'<option value="'+f+'">'+f+' / 3 / 2 / 1　'+({5:'头游保胜 · 推荐',4:'允许平局',6:'加大头游权重'}[f])+'</option>').join('')+'</select></label>'+
-    (!T.demo && (T.teams.some(t=>!t.retired)||T.unified)?'<label class="tick"><input type="checkbox" name="copy" checked>沿用当前在用搭档'+(T.unified?'、综合赛名单与场次设置':'')+'，积分从零开始</label>':'')+
-    '<p class="hint">旧学期完整保留，第一局记入后锁定新学期规则。</p>','创建学期'));
+    (!T.demo&&reuse.length?'<label class="tick"><input type="checkbox" name="copy" checked>沿用当前'+reuse.join('、')+'，积分从零开始</label>':'')+
+    (share?'<p class="hint">沿用名册会一并沿用公开姓名的设置，任何人无需登录即可查看社员姓名。取消勾选会建立空白名单。</p>':'')+
+    '<p class="hint">旧学期完整保留，第一局记入后锁定新学期规则。</p>','创建学期',{rev:state.rev}));
 }
 function teamForm(id){editDuo(id);}
 function bulkTeams(){
@@ -779,7 +782,8 @@ dialog.addEventListener('submit',e=>{
     return void write({op:'teams',teams},'已添加 '+teams.length+' 支固定队。');
   }
   if(mode==='newTerm'){
-    return void write({op:'newTerm',name:values.name,first:Number(values.first),copy:!!values.copy},'已创建空白学期。');
+    const version=values.copy&&state.rosterVisibilityVersion===1?{rev:Number(d.rev)}:{};
+    return void write({op:'newTerm',name:values.name,first:Number(values.first),copy:!!values.copy,...version},'已创建空白学期。');
   }
   if(mode==='open'){
     const data={op:d.id?'move':'open',...values,number:Number(values.number)};

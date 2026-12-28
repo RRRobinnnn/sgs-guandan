@@ -19,7 +19,8 @@ function memberPanel(){
     btn('editMembers',rows.length?'编辑名单':'添加成员','outline')+'</div>'+
     '<p>待组队 <b>'+waiting.length+'</b>　已组队 '+(players.length-waiting.length)+'　指导老师 '+(teachers.map(t=>esc(t.name)).join('、')||'未登记')+'</p>'+
     '<div class="memberGrid">'+waiting.map(x=>btn('pickMember',esc(x.name),'memberPick',{index:rows.indexOf(x)},'aria-pressed="false"')).join('')+'</div>'+
-    '<p class="hint" aria-live="polite" id="pairHint">'+hint+'</p><small>访客用社员代号查看名册和成绩。固定搭档的队员姓名对持码成员可见。</small></section>';
+    '<p class="hint" aria-live="polite" id="pairHint">'+hint+'</p><small>'+
+    (state.publicPlayerNames===true?'本学期名册内的社员姓名和成绩无需登录即可查看。':'访客用社员代号查看名册和成绩。固定搭档的队员姓名对持码成员可见。')+'</small></section>';
 }
 function pickMember(el){
   if(!cloudAdmin())return;
@@ -37,6 +38,7 @@ function editMembers(){
   if(!cloudAdmin())return;
   const list=role=>esc((T.members||[]).filter(m=>m.role===role).map(m=>m.name).join('\n'));
   show('编辑社团成员',form('members','<p class="hint">每行一个姓名或昵称，可保留英文名中的空格。已参赛社员请在「综合赛 → 社员」点开战绩后更正姓名，不能直接删除或改为老师。已建固定队保持原样。</p>'+
+    (state.publicPlayerNames===true?'<p class="hint">保存后，任何人打开链接都能看到社员姓名。请勿填写学号、班级或联系方式。指导老师姓名不公开。</p>':'')+
     '<label>社员<textarea name="player" spellcheck="false" rows="9">'+list('player')+'</textarea></label>'+
     '<label>指导老师<textarea name="teacher" spellcheck="false" rows="2">'+list('teacher')+'</textarea></label>',
     '保存名单',{rev:state.rev}),'memberEditor');
@@ -154,7 +156,8 @@ function archiveConfirm(op,id){
     title=reset?'清空成绩，保留名单':'移除本学期';caption=reset?'确认重新开始':caption;
     body='「'+T.name+'」固定搭档有 '+checkTotals(T.desks).n+' 局，'+T.desks.filter(m=>!m.closed).length+' 桌正在记分。'+
       (T.unified?individualSummary()+'。':'')+
-      (reset?'保留在用搭档、计分规则'+(T.unified?'、综合赛名单与评奖场次':'')+'，重新开始。原学期整体移入回收站。':'这个学期会移入回收站。'+(state.terms.length===1?'将自动建立一个空白学期。':''))+'所有原桌码将失效。';
+      (reset?'保留在用搭档、计分规则'+(T.members?.length?'、社员名册':'')+(T.unified?'、综合赛名单与评奖场次':'')+'，重新开始。'+
+        (state.publicPlayerNames===true?'社员姓名仍会公开显示。':'')+'原学期整体移入回收站。':'这个学期会移入回收站。'+(state.terms.length===1?'将自动建立一个空白学期。':''))+'所有原桌码将失效。';
   }
   confirmBox(title,body+' 可以在「学期 → 回收站」恢复。','archiveConfirm',caption,data,true);
 }
