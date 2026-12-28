@@ -130,9 +130,15 @@ def check_panel(client):
     book = base / "SGSGuandan" / "MVP" / "scorebook-v1.json"
     data = json.loads(book.read_bytes())
     term = data["terms"][0]
-    if data["selected"] != term["id"] or not term["demo"] or len(term["teams"]) != 4 or term["first"] != 5:
-        raise RuntimeError("Unexpected fresh experience book")
-    print(f"Normal startup: visible panel, {len(labels)} labelled controls, four demonstration pairs, first place 5.")
+    if data["selected"] != term["id"] or term["first"] != 5 or len(data["terms"]) != 1:
+        raise RuntimeError("Unexpected initial term or scoring rule")
+    if legacy:
+        assert term["demo"] and len(term["teams"]) == 4
+    elif term["demo"] or term["teams"] or term["desks"] or term.get("unified") or term["name"] != "新学期":
+        raise RuntimeError("A fresh local fallback must not contain demo games or teams")
+    print(f"Normal startup: visible panel, {len(labels)} labelled controls, {len(term['teams'])} local pairs, first place 5.")
+    if client is not None:
+        (base / "book-checked.txt").write_bytes(b"ready")
     # Only dismiss a no-browser warning owned by our test panel. No browser result is inferred.
     time.sleep(2)
     warning = closed_dialog(main)

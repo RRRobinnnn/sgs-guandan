@@ -55,6 +55,9 @@ async function main(){
  assert.equal(await app.locator('.u-teacher').count(),1);
  assert.equal(await act('un-draw').count(),0);
  console.log('PASS Edge: shared roster on default launch, 26 players and one teacher, anonymous read-only.');
+ // Let the native panel check the untouched local file before the UI creates any teams.
+ for(let n=0;n<900&&!existsSync('book-checked.txt');n++)await delay(100);
+ assert.ok(existsSync('book-checked.txt'));
  step='switch explicitly to a blank, isolated local term';
  await act('club').click();
  await act('clubLocal').click();
