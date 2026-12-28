@@ -69,6 +69,9 @@ def application_bytes(path):
     data = path.read_bytes()
     if not data or PRIVATE_MARKER.search(data):
         raise SystemExit(f"应用文件为空或含疑似私密信息，已停止打包 {path.name}。")
+    # Git on Windows can check out CRLF while macOS reads the same commit as LF.
+    if path.suffix in {".py", ".html", ".css", ".js", ".txt", ".svg", ".json"}:
+        data = data.replace(b"\r\n", b"\n")
     return data
 
 
@@ -116,7 +119,7 @@ def app_files():
             compile(data, name, "exec")
         yield name, data
     for name in ("league.py", "server.py", "workbook.py", "unified.py"):
-        text = application_bytes(SERVICE / name).decode("utf-8").replace("\r\n", "\n")
+        text = application_bytes(SERVICE / name).decode("utf-8")
         if name == "server.py":
             public = public_static(text)
             # Only the macOS CLI uses fcntl. The Windows entry point owns its lock.
@@ -304,6 +307,7 @@ def check_pe(raw, payload, files):
         cursor += 16
     if total != len(payload):
         raise SystemExit("文件目录未覆盖全部数据。")
+    return table
 
 
 def main():
@@ -324,7 +328,11 @@ def main():
         folder = Path(name)
         payload = stage(folder, files)
         raw = build(folder, clang, lld)
-        check_pe(raw, payload, files)
+        sections = check_pe(raw, payload, files)
+        for section in (b".text", b".rdata", b".sgs"):
+            _, size, pos, _, _ = sections[section]
+            digest = sha256(memoryview(raw)[pos:pos+size]).hexdigest()
+            print(f"Verified PE {section.decode()} {size} bytes SHA256 {digest}")
         print(f"Windows x64 image, imports, unwind info and {len(files)} embedded files verified.")
         if args.smoke:
             app = folder / "runtime"
