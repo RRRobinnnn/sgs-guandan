@@ -88,7 +88,7 @@ async function seat(label,width,height) {
       await route.abort().catch(()=>{});
     }
   });
-  await p.goto(origin,{waitUntil:'domcontentloaded'});
+  await p.goto(origin+'/#login',{waitUntil:'domcontentloaded'});
   await p.locator('#joinCode').waitFor();
   return user;
 }
@@ -98,14 +98,17 @@ async function login(user,code,role){
   await p.locator('#joinCode').fill(code);
   await p.locator('#leagueJoin button[type=submit]').click();
   await p.locator('body[data-club="'+role+'"] #root[aria-busy=false]').waitFor();
+  await p.waitForFunction(()=>!guest());
+  await nav(p,'home');
   assert.ok(!p.url().includes(code));
 }
 async function leave(user){
   const {p}=user;
   await act(p,'club').click();
   await modal(p,'clubLeave').click();
+  await p.waitForFunction(()=>guest()&&state.public);
+  await act(p,'club').click();
   await p.locator('#joinCode').waitFor();
-  assert.equal(await p.locator('body[data-club]').count(),0);
   assert.ok(await p.evaluate(()=>!sessionStorage.getItem('sgs/online-session/1')&&!sessionStorage.getItem('sgs/online-pending/1')));
 }
 async function issue(p,role){

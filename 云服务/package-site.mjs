@@ -50,6 +50,7 @@ await migration('0000_league.sql',sql);
 if((await readdir(here)).includes('advisor.sql'))await migration('0001_advisor.sql',await read(path.join(here,'advisor.sql')));
 const sections=[await read(path.join(engine,'engine.mjs'))];
 if((await readdir(here)).includes('snapshot.mjs'))sections.push(await read(path.join(here,'snapshot.mjs')));
+if((await readdir(here)).includes('archived.mjs'))sections.push(await read(path.join(here,'archived.mjs')));
 if((await readdir(here)).includes('advisor.mjs'))sections.push(await read(path.join(here,'advisor.mjs')));
 sections.push('const files='+JSON.stringify(files)+';',await read(path.join(here,'worker.mjs')));
 const worker=sections.join('\n');

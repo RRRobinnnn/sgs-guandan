@@ -31,7 +31,7 @@ export async function run(desktop=null){
    locale:'zh-CN',timezoneId:'Asia/Shanghai',serviceWorkers:'block'});
  const p=desktop||await ctx.newPage();p.setDefaultTimeout(20000);
  const local=desktop?await p.evaluate(()=>location.origin):null;
- if(desktop)check(/^http:\/\/127\.0\.0\.1:\d+$/.test(local)&&await p.evaluate(()=>T?.demo&&!isClub()&&!!document.getElementById('joinCode')),'not an isolated desktop fixture');
+ if(desktop)check(/^http:\/\/127\.0\.0\.1:\d+$/.test(local)&&await p.evaluate(()=>T&&!T.demo&&!isClub()&&!!document.getElementById('joinCode')),'not an isolated desktop fixture');
  const scriptErrors=[];p.on('pageerror',e=>scriptErrors.push(e.name));
  let fixture;
  const planned=first?{0:'A2',2:'A3'}:{1:'B3',2:'B3',3:'B2'};
@@ -66,7 +66,7 @@ export async function run(desktop=null){
  });
  if(!desktop){
   phase='reach public HTTPS entry';
-  const base=await p.goto(url,{waitUntil:'domcontentloaded',timeout:50000});
+  const base=await p.goto(url+'#login',{waitUntil:'domcontentloaded',timeout:50000});
   check(base.status()===200,'gateway status '+base.status());
   await p.locator('#joinCode').waitFor();
   check(p.url()===url,'unexpected redirect');

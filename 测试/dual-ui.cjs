@@ -23,6 +23,7 @@ async function page(url,width=1440){
   const q=await pc.newPage();
   q.setDefaultTimeout(6500);
   q.on('pageerror',e=>errors.push(e.message));
+  await q.addInitScript(()=>sessionStorage.setItem('sgs/local-window/1','1'));
   await q.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
   await q.goto(url);
   await q.waitForFunction(()=>typeof T!=='undefined'&&T);

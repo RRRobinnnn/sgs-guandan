@@ -82,7 +82,7 @@ async function seat(label){
       await route.abort().catch(()=>{});
     }
   });
-  await p.goto(origin,{waitUntil:'domcontentloaded'});
+  await p.goto(origin+'/#login',{waitUntil:'domcontentloaded'});
   await p.locator('#joinCode').waitFor();
   return user;
 }
@@ -97,6 +97,7 @@ async function login(p,code,as){
   await p.locator('#joinCode').fill(code);
   await p.locator('#leagueJoin [type=submit]').click();
   await role(p,as);
+  await action(p,'nav','[data-to=home]').click();
   assert.ok(!new URL(p.url()).hash);
 }
 async function invitation(p,kind,op='issue'){
@@ -177,6 +178,7 @@ try{
   begin('建立双人桌，已提交但仍等待响应时刷新，同编号重试只记一局');
   let editor=await invitation(b,'editor');
   const viewer=await invitation(b,'viewer');
+  await action(b,'nav','[data-to=home]').click();
   await action(b,'bulk').click();
   await form(b,'bulk').locator('textarea[name=pairs]').fill('榆树，试壹，试贰\n云杉，试叁，试肆');
   await write(b,'teams',()=>submit(b,'bulk'));

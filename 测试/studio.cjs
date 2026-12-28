@@ -65,6 +65,7 @@ async function build(width,height,phone=false,live=false){
     deviceScaleFactor:args.includes('--showcase')?1.5:1});
   const p=await c.newPage();p.setDefaultTimeout(16000);
   const tableKey=secret;
+  if(!phone)await p.addInitScript(()=>sessionStorage.setItem('sgs/local-window/1','1'));
   if(args.includes('--extra')||args.includes('--showcase'))await c.route(/^https?:\/\//,route=>route.abort());
   await p.exposeBinding('bridge',(_,msg)=>call(msg,phone,args.includes('--extra')?tableKey:secret));
   await p.addInitScript(phone=>{const key=phone?'sgs-phone-arena':'sgs-desk-arena';if(!localStorage.getItem(key))localStorage.setItem(key,'no');window.SGSDevice=phone?'phone':'desktop';window.webkit={messageHandlers:{sgs:{postMessage:m=>window.bridge(m)}}}},phone);

@@ -6,11 +6,18 @@ const SGSLeague=(()=>{
   const finalOps={uReview:'开始公示',uSeal:'双人封榜',uReopen:'重新开放'};
   const ops={uOpen:'开桌',uDraw:'随机分桌',uRound:'记分',uConfirm:'复核',uCorrect:'更正',uHold:'冻结',uResume:'解冻',uVoid:'作废',uRestore:'恢复',uPenalty:'纪律处理',...finalOps};
   const activeMatch=m=>['open','submitted','hold'].includes(m.status);
-  const owner=()=>!mobile&&(!isClub()||cloudAdmin());
+  const owner=()=>!mobile&&!state.public&&!viewing()&&(!isClub()||cloudAdmin());
   const term=()=>T.unified||{schema:1,target:8,players:[],matches:[]};
+  // Roster-only ids are valid for the current revision's draw. They never enter the score projection.
+  const clubList=()=>!mobile&&state.clubRosterVersion===1&&Array.isArray(T.clubRoster);
+  const entrants=()=>clubList()?T.clubRoster.filter(p=>p.role==='player'):term().players;
+  const aliasTag=p=>p.alias&&p.alias!==p.name?'<small class="u-alias">公开代号 '+esc(p.alias)+'</small>':'';
+  const linkedMember=id=>clubList()&&T.clubRoster.some(p=>p.id===id&&p.role==='player'&&p.linked);
+  const allowRename=id=>owner()&&writable()&&term().players.some(p=>p.id===id)&&
+    (!clubList()||T.clubRoster.some(p=>p.id===id&&p.role==='player'));
   const phase=()=>SGSScore.phase(term());
   const seasonTools=()=>!mobile&&state.unifiedSeasonVersion===1;
-  const writer=()=>!viewing()&&state.unifiedVersion===1&&!sessionError;
+  const writer=()=>!state.public&&!viewing()&&state.unifiedVersion===1&&!sessionError;
   const writable=()=>writer()&&!phase().locked;
   const canAct=op=>Object.hasOwn(finalOps,op)?seasonTools()&&owner()&&writer():op==='ai'?owner()&&writer():writable();
   const game=m=>titles[m.game];
@@ -55,35 +62,36 @@ const SGSLeague=(()=>{
   }
   function page(){
     if(state.unifiedVersion!==1)return blank('当前服务尚未升级','本机与公网分别保存。这个联网服务仍使用旧版，请先在本机体验综合赛，管理员升级服务后再连接。',btn('nav','返回掼蛋现场','dark',{to:'home'}));
-    const u=term(),b=board(u),stage=phase();
+    const u=term(),b=board(u),stage=phase(),count=entrants().length;
     const on=u.matches.filter(activeMatch),done=u.matches.filter(m=>m.official&&m.status==='confirmed').length;
     if(screen)return '<div class="u-room u-cast"><div class="u-heading"><h1>'+esc(T.name)+' · 综合赛'+(stage.locked?' · '+stage.title:'')+'</h1>'+
       actionBtn('screen','退出大屏',{},'dark')+'</div>'+ranking(b,true)+'</div>';
     return '<div class="u-room"><div class="u-top"><div><small>SGS　/　'+esc(T.name)+(T.demo?'　·　仅供试记':'')+'</small><h1>综合赛</h1></div><div class="u-actions">'+
       actionBtn('rules',icon('book-open',16)+'计分规则')+actionBtn('screen',icon('monitor-up',16)+'大屏')+
-      btn('export',icon('download',16)+'导出成绩','outline')+'</div></div>'+
+      (clubList()?btn('clubShare','分享赛况','outline')+(cloudAdmin()?btn('club','邀请记分员','outline'):''):'')+
+      (state.public?btn('club','登录记分','outline'):btn('export',icon('download',16)+'导出成绩','outline'))+'</div></div>'+
       choices('section',section,{tables:'比赛现场',rank:'个人榜',history:'比赛记录',people:'社员',stats:'公平性复盘',...(seasonTools()?{season:'期末结算'}:{})})+
       (stage.locked&&section!=='season'?stageNotice(stage):'')+
-      (section==='tables'?(stage.locked?ranking(b):on.length?tables(on):
-        '<div class="u-hero"><div><small>掼蛋 × 德州　/　个人赛</small><h2>今天，想打哪一场？</h2>'+
+      (section==='tables'?(stage.locked?ranking(b):(on.length?tables(on):
+        '<div class="u-hero"><div><small>掼蛋 × 德州　/　个人赛</small><h2>'+(clubList()&&!writable()?'综合赛现场':'今天，想打哪一场？')+'</h2>'+
         '<p>掼蛋四局，德州上下两段。每人每天一场正式赛。</p><div class="u-actions">'+openButtons(true)+
-        '</div></div><div class="u-metrics">'+stat(u.players.length,'社员')+stat(done,'已确认正式赛')+stat(u.target,'评奖场次')+'</div></div>'+start(u))+ranking(b,false,true):
+        '</div></div><div class="u-metrics">'+(clubList()?stat(T.clubRoster.length,'名册人数'):stat(count,'社员'))+stat(done,'已确认正式赛')+stat(u.target,'评奖场次')+'</div></div>'+start(count))+ranking(b,false,true)):
       section==='rank'?ranking(b):section==='history'?historyPage(u):section==='people'?peoplePage(u,b):
       section==='season'&&seasonTools()?seasonPage(u,b,stage):fairness(u))+'</div>';
   }
   function openButtons(hero=false){
     if(phase().locked)return actionBtn('section','查看结算',{key:'season'});
-    if(!writable())return '<b>观众席 · 只读</b>';
     const primary=hero?'u-main':'dark',secondary=hero?'u-ghost':'outline';
-    if(term().players.length<4)return owner()?actionBtn('add','登记参赛社员',{},primary):'<b>等待管理员登记社员</b>';
-    return actionBtn('open','掼蛋开桌',{game:'gd'},primary)+actionBtn('open','德州开桌',{game:'tx'},secondary)+
-      (term().players.length>=8?actionBtn('draw','多人随机分桌',{},secondary):'');
+    if(!writable())return (clubList()?actionBtn('roster','查看社员名单',{},primary)+actionBtn('allRanks','个人榜',{},secondary):'')+'<b>观众席 · 只读</b>';
+    if(entrants().length<4)return owner()?actionBtn('add','登记参赛社员',{},primary):'<b>等待管理员登记社员</b>';
+    return actionBtn('draw','到场分桌',{},primary)+actionBtn('open','掼蛋开桌',{game:'gd'},secondary)+actionBtn('open','德州开桌',{game:'tx'},secondary);
   }
-  function start(u){
-    if(u.players.length<4)return panel('开赛准备',tip('在「社员」里登记至少 4 个公开昵称。可从原固定队中选择，不会改动原有队伍、历史积分或私有名单。')+
+  function start(count){
+    if(clubList()&&!writable())return '';
+    if(count<4)return panel('开赛准备',tip('在「社员」里登记至少 4 位参赛者。原有队伍和历史积分保留。')+
       '<div class="u-actions">'+actionBtn('section','查看社员',{key:'people'})+btn('nav','原掼蛋联赛','outline',{to:'home'})+'</div>');
-    return panel('下一场',tip('先收齐报名，再开桌抽签。掼蛋 4 人一桌，德州 4–8 人一桌。正式赛开桌后锁定项目与座位。')+
-      '<div class="u-actions">'+actionBtn('section','查看历史',{key:'history'})+btn('nav','原掼蛋联赛','outline',{to:'home'})+'</div>');
+    return panel('按到场人数开桌',tip('只点选今天到场的人，4 人即可开一桌。掼蛋每桌 4 人，德州 4 至 8 人。例如 18 人到场，12 人开三桌掼蛋，6 人开一桌德州。')+
+      '<div class="u-actions">'+actionBtn('roster','查看社员名单')+actionBtn('section','查看历史',{key:'history'})+btn('nav','原掼蛋联赛','outline',{to:'home'})+'</div>');
   }
   function ranking(b,cast=false,compact=false){
     const kind=compact?'all':mode, single=kind!=='all';
@@ -105,12 +113,26 @@ const SGSLeague=(()=>{
     show(p.name+' · 个人战绩','<div class="u-summary">'+stat(num(p.score),'综合积分')+stat(num(mean(p.gd)),'掼蛋场均')+
       stat(num(mean(p.tx)),'德州场均')+'</div>'+tip(p.group+' · 计入 '+p.n+' 场 · 待核 '+p.pending+' 场')+
       p.events.slice().reverse().map(({m,value,use})=>'<div class="u-record">'+actionBtn('detail',m.day+'　'+pageTitle(m),stampFor(m),'u-name')+
-      '<span>'+use+'</span><b>'+num(value)+'</b></div>').join('')+(owner()&&writable()?actionBtn('rename','修改昵称',{id}):''),'u-dialog');
+      '<span>'+use+'</span><b>'+num(value)+'</b></div>').join('')+(allowRename(id)?actionBtn('rename',linkedMember(id)?'更正社员姓名':'修改昵称',{id}):''),'u-dialog');
   }
   function peoplePage(u,b){
-    const rows=u.players.map(p=>actionBtn('profile','<strong>'+esc(p.name)+'</strong><small>'+b.people.get(p.id).n+' 场 · 查看战绩</small>',{id:p.id},'u-player')).join('');
-    return panel('参赛社员 · '+u.players.length,tip('这里使用公开昵称。同一人不要重复登记。改名保留编号和成绩，姓名相同可加班级。')+
-      '<div class="u-player-grid">'+rows+'</div>',owner()&&writable()?actionBtn('add','登记社员',{},'dark'):'')+
+    const roster=entrants(),teachers=clubList()?T.clubRoster.filter(p=>p.role==='teacher'):[];
+    const rows=roster.map(p=>{
+      const account=b.people.get(p.id),caption='<strong>'+esc(p.name)+'</strong>'+aliasTag(p);
+      if(!account)return '<div class="u-member u-pending" data-id="'+esc(p.id)+'">'+caption+'<small>尚未入赛</small></div>';
+      const info=account.n+' 场已计'+(account.pending?' · '+account.pending+' 场待核':'');
+      return actionBtn('profile',caption+'<small>'+info+' · 查看战绩</small>',{id:p.id},'u-member u-player');
+    }).join('');
+    const controls=(writable()&&roster.length>=4?actionBtn('draw','到场分桌',{},'dark'):'')+
+      (owner()&&writable()?actionBtn('add','登记社员')+(clubList()&&cloudAdmin()?btn('editMembers','编辑社团名单','outline'):''):'');
+    const info=clubList()?'名册共 '+T.clubRoster.length+' 人，含 '+roster.length+' 名社员和 '+teachers.length+' 位指导老师。'+
+      (cloudAdmin()?'姓名下方是公开代号，请单独告知本人。':'凭公开代号查战绩，代号可向管理员查询。')+
+      (writable()?'到场分桌时可直接点选名单中的社员，首次开桌时自动登记。':'')+
+      '未参赛的社员不计分。':'公开昵称不能重复。改名保留编号和历史成绩。';
+    return panel('社员名单 · '+roster.length+' 人',tip(info)+
+      '<div class="u-player-grid">'+rows+'</div>',controls?'<div class="u-actions">'+controls+'</div>':'')+
+      (teachers.length?panel('指导老师 · '+teachers.length+' 人','<div class="u-player-grid">'+teachers.map(p=>
+        '<div class="u-teacher" data-id="'+esc(p.id)+'"><strong>'+esc(p.name)+'</strong>'+aliasTag(p)+'</div>').join('')+'</div>'):'')+
       panel('本季评奖门槛',tip('前 '+u.target+' 场正式赛计入。首桌正式赛开出后本学期锁定。'),
         owner()&&writable()&&!u.matches.some(m=>m.official)?actionBtn('target','设置场数'):'');
   }
@@ -156,7 +178,7 @@ const SGSLeague=(()=>{
         s.review?tip('北京时间 '+beijing(s.due)+' 起可以封榜。<b data-appeal="'+s.due+'" role="status"></b>'):
         tip(incomplete.length?'先处理以下进行中、待复核和冻结的比赛，包括交流赛。':
           !settled?'至少有一桌正式赛通过复核后才能开始公示。':'所有牌桌均已处理。公示前请确认记分端没有待交记录，并通知社员核对成绩。'))+
-      todo+'<div class="u-actions">'+controls+actionBtn('allRanks','查看综合榜')+btn('export','导出成绩','outline')+'</div>',
+      todo+'<div class="u-actions">'+controls+actionBtn('allRanks','查看综合榜')+(state.public?'':btn('export','导出成绩','outline'))+'</div>',
       '<span class="u-tag">'+u.target+' 场评奖</span>')+
       panel('公示与申诉',tip('公示期间，综合赛名单和成绩只读。社员可凭日期、桌号及原始记录向负责人提出申诉。公示满 48 小时后，两人署名封榜。')+
         tip('如需更正，管理员与另一位负责人署名重新开放，写明原因，处理争议后重新公示 48 小时。原固定搭档联赛可继续使用。')+history);
@@ -211,7 +233,7 @@ const SGSLeague=(()=>{
     const signInfo=m.signer?tip('记分 '+esc(m.signer)+(m.reviewer?'　·　复核 '+esc(m.reviewer):'')):'';
     const actions=(can&&ready?actionBtn('round',tx?(m.rounds.length?'登记下段余额':'登记上段余额'):'记第 '+(m.rounds.length+1)+' 局',st,'dark'):'')+
       (can&&m.status==='submitted'?actionBtn('confirm','复核并结算',st,'dark'):'')+
-      (!mobile&&!isClub()&&['open','submitted'].includes(m.status)?actionBtn('invite',icon('smartphone',16)+'本桌扫码',st):'')+
+      (can&&!mobile&&!isClub()&&['open','submitted'].includes(m.status)?actionBtn('invite',icon('smartphone',16)+'本桌扫码',st):'')+
       (!detail&&!mobile?actionBtn('detail',owner()&&can&&!full?'详情与更正':'查看详情',st):'')+
       (can&&!full&&(['open','submitted'].includes(m.status)||owner()&&m.status==='confirmed')?actionBtn('hold','冻结',st):'')+
       (owner()&&can&&detail?management(m):'');
@@ -348,12 +370,13 @@ const SGSLeague=(()=>{
   const norm=s=>s.normalize('NFKC').toUpperCase().toLowerCase().replace(/\s+/gu,'');
   function addPlayers(){
     const u=term(),seen=new Set(u.players.map(p=>norm(p.name)));
+    if(clubList())for(const p of T.clubRoster)seen.add(norm(p.name));
     const offered=[];
-    for(const p of [...T.teams.filter(t=>!t.retired).flatMap(t=>[t.p1,t.p2]),...(T.members||[]).filter(p=>p.role==='player').map(p=>p.name)]){
+    for(const p of [...(T.teams||[]).filter(t=>!t.retired).flatMap(t=>[t.p1,t.p2]),...(T.members||[]).filter(p=>p.role==='player').map(p=>p.name)]){
       if(!seen.has(norm(p))){offered.push(p);seen.add(norm(p))}
     }
     simpleForm('登记参赛社员','uPlayers',
-      tip('综合赛使用独立的公开昵称，记分员可看到名单，参赛后观众也可看到。核对同名人员，避免一人多号。')+
+      tip(clubList()?'已有社员开桌时直接点选。这里仅增加未在名单中的参赛者，同名请用不同昵称区分。':'综合赛使用独立的公开昵称，记分员可看到名单，参赛后观众也可看到。核对同名人员，避免一人多号。')+
       '<label>新增昵称，每行一人<textarea name="names" rows="4" maxlength="1800" placeholder="每个昵称不超过 16 字"></textarea></label>'+
       (offered.length?'<details open><summary>从原名单选取 · '+offered.length+'</summary>'+tip('只登记下方勾选的昵称，原名单与固定搭档不变。')+
         '<div class="u-picks">'+offered.map(p=>checkBox('import',p,esc(p))).join('')+'</div></details>':''),
@@ -364,8 +387,26 @@ const SGSLeague=(()=>{
   }
   const byField=(blank=false)=>field('by',blank?'复核人署名':'操作人署名',blank?'':lastBy||deskSigner,'现场昵称，最多 16 字','required maxlength="16"');
   const reasonField=()=>field('reason','处理原因','','填写已核实的情况，不含隐私或凭据','required maxlength="100"');
+  function attendanceSearch(count){
+    return count>8?'<div class="u-filter"><input type="search" data-person-search aria-label="查找社员" placeholder="'+
+      (clubList()?'姓名或代号':'查找社员')+'" autocomplete="off" maxlength="32"><label class="tick"><input type="checkbox" data-only-checked>只看已选</label></div>':'';
+  }
+  function filterAttendance(f){
+    const search=$('[data-person-search]',f);
+    if(!search)return;
+    const query=norm(search.value),selected=$('[data-only-checked]',f).checked;
+    let shown=0;
+    for(const row of $$('[data-member-list] > *',f)){
+      row.hidden=selected&&!$('input[type=checkbox]',row).checked||query!==''&&!norm($('[data-person-name]',row).textContent).includes(query);
+      if(!row.hidden)shown++;
+    }
+    $('.u-no-results',f).hidden=shown>0;
+  }
+  const noResults='<p class="u-no-results u-tip" hidden>没有符合条件的社员。请清空搜索或取消「只看已选」。</p>';
+  const picked=(count,all,busy)=>'已选 '+count+' 人 · 未选 '+(all-count-busy)+' 人'+(busy?' · 已占用 '+busy+' 人':'');
   function openForm(gameType='gd'){
-    if(term().players.length<4){
+    const roster=entrants();
+    if(roster.length<4){
       if(owner())return addPlayers();
       return explain('需要管理员先登记至少 4 名参赛社员。');
     }
@@ -380,7 +421,8 @@ const SGSLeague=(()=>{
       (tx?'<label>时长<select name="minutes"><option value="30">30 分钟</option><option selected value="35">35 分钟</option><option value="40">40 分钟</option></select></label>':'')+'</div>'+
       (tx?checkBox('slow','1','慢桌 · 末手多留 90 秒'):'')+
       tip(tx?'请确定 4–8 人。正式赛随机座位，首座大盲。每段 400，盲注 10/20。':'请选择 4 人。正式赛现场抽搭档，同桌四局。')+
-      '<div class="u-picks">'+u.players.map(p=>checkBox('players',p.id,esc(p.name))).join('')+'</div>'+
+      attendanceSearch(roster.length)+'<div class="u-picks" data-member-list>'+roster.map(p=>checkBox('players',p.id,
+        '<span data-person-name>'+esc(p.name)+aliasTag(p)+'</span>')).join('')+'</div>'+noResults+
       '<div id="uSelection" class="u-checksum" role="status"></div>'+byField()+
       tip('请先收齐报名再登记。开桌后不能重新抽签或切换项目。每天最多计一场，待核也占用名额。'),
       '确认名单并开桌',null,true);
@@ -396,8 +438,8 @@ const SGSLeague=(()=>{
         for(const id of m.status==='void'?m.penalties:m.players)blocked.add(id);
       }
     }
-    const selected=[];
-    for(const box of $$('input[name="players"]',f)){
+    const selected=[],boxes=$$('input[name="players"]',f);
+    for(const box of boxes){
       box.disabled=blocked.has(box.value);
       if(box.disabled)box.checked=false;
       if(box.checked)selected.push(box.value);
@@ -405,10 +447,12 @@ const SGSLeague=(()=>{
     const n=selected.length,slow=formData.has('slow'),minutes=Number(formData.get('minutes'));
     const caution=(tx?timeAdvice(n,minutes,slow):'')+(official&&date<state.today?' · 历史补录仍按登记顺序占用评奖场次。':'');
     const full=official?selected.filter(id=>term().matches.filter(m=>m.official&&(m.status==='void'?m.penalties:m.players).includes(id)).length>=term().target):[];
-    $('#uSelection',f).textContent='已选 '+n+' 人'+(blocked.size?' · 灰色表示已占用':'')+
+    $('#uSelection',f).textContent=picked(n,boxes.length,boxes.filter(x=>x.disabled).length)+
+      (n<4?' · 还差 '+(4-n)+' 人开桌。':n>(tx?8:4)?' · 超出 '+(n-(tx?8:4))+' 人。':' · 可开一桌。')+
       (full.length?' · '+full.length+' 人已满额，补位只记单项。':'')+
       caution+(tx?inventoryNotice(date,n):'');
     $('button[type=submit]',f).disabled=(tx?n<4||n>8:n!==4);
+    filterAttendance(f);
   }
   function dateRights(f,official){
     const day=f.elements.day;
@@ -432,20 +476,25 @@ const SGSLeague=(()=>{
       ' · 当天已有德州进行中。只有一套筹码请等它结束，并开需要额外筹码。';
   }
   function drawForm(){
-    const u=term(),b=board(u);
-    const rows=u.players.map(p=>'<label class="u-assignment"><span>'+esc(p.name)+
-      (b.people.get(p.id).slots>=u.target?'<small>已满额 · 补位</small>':'')+
-      '</span><select data-seat="'+p.id+'"><option value="">未参加</option><option value="gd">掼蛋</option><option value="tx">德州</option>'+
-      (seasonTools()?'<option value="flex">两项都可</option>':'')+'</select></label>').join('');
-    simpleForm('多人随机分桌 · 正式赛','uDraw',
-      tip('先私下收齐报名。'+(seasonTools()?'只给同意随机调剂的人选“两项都可”，其他人的选择保持不变。':'请填写最终同意的项目。')+
-        (!owner()&&seasonTools()?'记分员只能登记当天正式赛，补录请找管理员。':''))+
+    const u=term(),b=board(u),roster=entrants(),flexible=seasonTools()||clubList();
+    if(roster.length<4)return explain('至少需要 4 位社员才能开桌。');
+    const rows=roster.map(p=>'<div class="u-assignment"><label><input type="checkbox" name="present" value="'+esc(p.id)+'">'+
+      '<span><span data-person-name>'+esc(p.name)+aliasTag(p)+'</span>'+
+      (b.people.get(p.id)?.slots>=u.target?'<small>已满额 · 补位</small>':'')+'</span></label>'+
+      '<select aria-label="'+esc(p.name)+' 的项目" data-seat="'+esc(p.id)+'"><option value="">未选</option><option value="gd">掼蛋</option><option value="tx">德州</option>'+
+      (flexible?'<option value="flex">两项都可</option>':'')+'</select></div>').join('');
+    simpleForm('到场分桌 · 正式赛','uDraw',
       '<div class="u-fields">'+field('day','活动日期',state.today,'','type="date" min="2000-01-01" max="'+state.today+'" required')+
       '<label>德州时长<select name="minutes"><option value="30">30 分钟</option><option value="35" selected>35 分钟</option><option value="40">40 分钟</option></select></label></div>'+
       checkBox('slow','1','德州慢桌 · 末手多留 90 秒')+
-      '<div class="u-draw-grid">'+rows+'</div><label id="uMix" hidden>确定德州总人数<select name="txSeats"></select></label>'+
+      '<div class="u-quick">'+choices('assign','gd',{gd:'掼蛋',tx:'德州',...(flexible?{flex:'两项都可'}:{})})+
+      tip('点姓名加入所选项目，切换项目保留已选。'+(flexible?'自愿调剂才选「两项都可」。':''))+'</div>'+
+      attendanceSearch(roster.length)+
+      '<div class="u-draw-grid" data-member-list>'+rows+'</div>'+noResults+
+      '<label id="uMix" hidden>选择分桌方案<select name="txSeats"></select></label>'+
       '<div id="uSelection" class="u-checksum" role="status"></div>'+byField()+
-      tip('一次确认同时开桌。'+(seasonTools()?'先抽自愿调剂者，再随机分桌。同桌优先轮换掼蛋搭档和德州首个大盲。':'系统随机分配座位与搭档。')+'开桌后不可换人或重抽。'),
+      tip((!owner()&&seasonTools()?'记分员只能登记当天正式赛。':'')+
+        '确认后按所选名单随机开桌，不能换人或重抽。'+(clubList()?'首次入赛的社员将自动登记。':'')),
       '锁定选择并随机开桌',null,true);
     updateDraw($('form',dialog));
   }
@@ -458,36 +507,61 @@ const SGSLeague=(()=>{
     else delete groups.flex;
     return groups;
   }
-  function updateDraw(f){
+  function drawPlan(total,n){
+    return [total>n?'掼蛋 '+(total-n)/4+' 桌':'',n?'德州 1 桌（'+n+' 人）':''].filter(Boolean).join('、');
+  }
+  function drawAdvice(gd,tx,flex){
+    const total=gd+tx+flex;
+    if(total<4)return '还差 '+(4-total)+' 人才能开桌。';
+    // A suggestion only. Never move someone to an unchosen game.
+    const plans=SGSScore.txOptions(0,0,total).map(n=>({n,move:Math.max(tx-n,gd-(total-n))}));
+    const best=plans.sort((a,b)=>a.move-b.move)[0];
+    const why=tx>8?'德州最多 8 人。':'当前选择无法全部入座。';
+    if(best&&best.move<=3){
+      const direction=tx>best.n?'德州改打掼蛋':'掼蛋改打德州';
+      return why+'若有 '+best.move+' 人自愿从'+direction+'，可开'+drawPlan(total,best.n)+'。也可安排轮候。';
+    }
+    if(tx>8)return why+'若无人转项，请先安排至少 '+(tx-8)+' 人轮候。';
+    const missing=[1,2,3,4,5,6].find(k=>SGSScore.txOptions(gd,tx,flex+k).length);
+    return why+'可再找 '+missing+' 位两项都可的社员，或安排轮候。';
+  }
+  function updateDraw(f,changed){
     dateRights(f,true);
     const data=new FormData(f),blocked=new Set();
     for(const m of term().matches){
       if(m.day!==data.get('day')||(!activeMatch(m)&&!m.official))continue;
       for(const id of m.status==='void'?m.penalties:m.players)blocked.add(id);
     }
-    for(const el of $$('select[data-seat]',f)){
-      el.disabled=blocked.has(el.dataset.seat);
+    const boxes=$$('select[data-seat]',f);
+    for(const el of boxes){
+      const check=$('[name=present]',el.parentElement);
+      el.disabled=check.disabled=blocked.has(el.dataset.seat);
       if(el.disabled)el.value='';
+      else if(changed===check)el.value=check.checked?f.dataset.assign||'gd':'';
+      check.checked=!!el.value;
+      el.parentElement.classList.toggle('u-picked',check.checked);
+      el.parentElement.classList.toggle('u-busy',check.disabled);
     }
+    filterAttendance(f);
     const {gd,tx,flex=[]}=drawChoices(f),total=gd.length+tx.length+flex.length;
     const options=SGSScore.txOptions(gd.length,tx.length,flex.length);
     const pick=f.elements.txSeats;
     $('#uMix',f).hidden=!flex.length||options.length<2;
-    if(pick.dataset.options!==options.join()){
+    const signature=total+'/'+options.join();
+    if(pick.dataset.options!==signature){
       const proposed=options.find(x=>x>=4&&x<=6)??options[0];
-      pick.dataset.options=options.join();
-      pick.innerHTML=options.map(n=>'<option value="'+n+'" '+(proposed===n?'selected':'')+'>德州 '+n+' 人 · 掼蛋 '+(total-n)+' 人</option>').join('');
+      pick.dataset.options=signature;
+      pick.innerHTML=options.map(n=>'<option value="'+n+'" '+(proposed===n?'selected':'')+'>掼蛋 '+(total-n)/4+' 桌 · 德州 '+n+' 人</option>').join('');
     }
     const n=flex.length&&options.length?Number(pick.value):tx.length;
     let msg='';
-    if(!total)msg='请先选择报名者的项目。';
-    else if(tx.length>8)msg='德州最多 8 人，请安排 '+(tx.length-8)+' 人自愿调剂或轮候。';
-    else if(!options.length){
-      const missing=[1,2,3,4,5,6].find(k=>SGSScore.txOptions(gd.length,tx.length,flex.length+k).length);
-      msg='现有选择无法全部入座。'+(missing?'至少再找 '+missing+' 位两项都可的社员，或商量轮候。':'请确认轮候或自愿调剂。');
-    }else msg='将开掼蛋 '+(total-n)/4+' 桌、德州 '+Number(n>0)+' 桌。'+(flex.length?'调剂者中 '+(n-tx.length)+' 人打德州，'+(total-n-gd.length)+' 人打掼蛋。':'');
-    $('#uSelection',f).textContent='掼蛋 '+gd.length+' 人 · 德州 '+tx.length+' 人'+(flex.length?' · 两项都可 '+flex.length+' 人':'')+'。'+msg+
-      (blocked.size?'灰色为当日已占用。':'')+(data.get('day')<state.today?'历史补录按登记顺序计入。':'')+
+    if(!total)msg='4 人即可开桌。常见安排为三桌掼蛋加一桌 4 至 6 人德州。';
+    else if(!options.length)msg=drawAdvice(gd.length,tx.length,flex.length);
+    else msg='将开'+drawPlan(total,n)+'。'+(flex.length?'调剂者中 '+(n-tx.length)+' 人打德州，'+(total-n-gd.length)+' 人打掼蛋。':'');
+    const summary=$('#uSelection',f),busy=boxes.filter(x=>x.disabled).length;
+    summary.classList.toggle('u-invalid',!!total&&!options.length);
+    summary.textContent=picked(total,boxes.length,busy)+'\n掼蛋 '+gd.length+' 人 · 德州 '+tx.length+' 人'+(flex.length?' · 两项都可 '+flex.length+' 人':'')+'。'+msg+
+      (busy?'灰色为当日已占用。':'')+(data.get('day')<state.today?'历史补录按登记顺序计入。':'')+
       timeAdvice(n,Number(data.get('minutes')),data.has('slow'))+inventoryNotice(data.get('day'),n);
     $('button[type=submit]',f).disabled=!options.length;
   }
@@ -777,7 +851,7 @@ const SGSLeague=(()=>{
     const f=e.target.closest('form[data-form="unified"]');
     if(!f||!T)return;
     if(f.dataset.op==='uOpen')return updateOpen(f);
-    if(f.dataset.op==='uDraw')return updateDraw(f);
+    if(f.dataset.op==='uDraw')return updateDraw(f,e.target);
     if(e.target.matches('[data-chip-value]'))updateCounter(e.target.closest('.u-counter'));
     const m=match(f.dataset.match);
     if(m&&['uRound','uCorrect'].includes(f.dataset.op)){
@@ -787,6 +861,9 @@ const SGSLeague=(()=>{
   }
   dialog.addEventListener('input',onInput);
   dialog.addEventListener('change',onInput);
+  dialog.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.isComposing&&e.target.matches('[data-person-search]'))e.preventDefault();
+  });
 
   const phoneKey=pendingKey+'/unified';
   let receipt=null;
@@ -881,6 +958,7 @@ const SGSLeague=(()=>{
     if(k==='retry'&&mobile&&receipt)return send(receipt,true);
     if(k==='screen'){screen=!screen;mode='all';return go('unified')}
     if(k==='section'){section=d.key;visible=40;return go('unified')}
+    if(k==='roster'){section='people';return go('unified')}
     if(k==='allRanks'){mode='all';section='rank';return go('unified')}
     if(k==='mode'){mode=d.key;return render()}
     if(k==='filter'){listFilter=d.key;visible=40;return render()}
@@ -902,8 +980,22 @@ const SGSLeague=(()=>{
       '<div class="u-actions">'+openButtons()+'</div>','u-dialog');
     if(k==='open'&&!mobile)return openForm(d.game);
     if(k==='draw'&&!mobile)return drawForm();
-    if(k==='rename'&&owner()){
+    if(k==='assign'&&!mobile){
+      const f=$('form[data-op="uDraw"]',dialog);
+      if(!f||!dialog.open)return;
+      for(const button of $$('[data-action=un-assign]',f)){
+        const active=button.dataset.key===d.key;
+        if(active)f.dataset.assign=d.key;
+        button.classList.toggle('u-on',active);
+        button.setAttribute('aria-pressed',String(active));
+      }
+      return;
+    }
+    if(k==='rename'&&allowRename(d.id)){
       const p=term().players.find(p=>p.id===d.id);
+      if(linkedMember(d.id))return simpleForm('更正社员姓名','uRename','<input type="hidden" name="player" value="'+p.id+'">'+
+        field('name','名册姓名',p.name,'','required maxlength="16"')+
+        tip('同步更新名册和综合赛。保留原编号、历史成绩与当天参赛限制。公开代号会更新，请单独告知本人。固定搭档的历史姓名保持原样。'),'确认更正');
       if(p)simpleForm('修改参赛昵称','uRename','<input type="hidden" name="player" value="'+p.id+'">'+
         field('name','公开昵称',p.name,'','required maxlength="16"')+tip('编号与历史成绩保留，所有比赛同步更新昵称。'),'保存昵称');
       return;
@@ -947,7 +1039,11 @@ const SGSLeague=(()=>{
         if(op==='uReopen')body.reason=val('reason');
       }
     }else if(op==='uTarget')body.target=Number(val('target'));
-    else if(op==='uRename')Object.assign(body,{name:val('name'),player:val('player')});
+    else if(op==='uRename'){
+      if(!allowRename(val('player')))return explain('请在社团名单中核对该成员。');
+      Object.assign(body,{name:val('name'),player:val('player')});
+      if(linkedMember(body.player))body.syncMember=true;
+    }
     else if(op==='uPlayers'){
       body.names=[...data.getAll('import'),...val('names').split(/\r?\n/).map(n=>n.trim()).filter(Boolean)];
       if(!body.names.length)return explain('请填写或选择至少一名社员。');

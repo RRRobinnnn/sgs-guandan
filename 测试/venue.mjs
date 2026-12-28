@@ -70,10 +70,11 @@ try{
    await p.screenshot({path:path.join(out,name+'.png')});
  };
  const resize=(width,height)=>p.setViewportSize({width,height});
- await p.goto(origin);
+ await p.goto(origin+'/#login');
  await p.waitForSelector('.clubCover');
  await view('entrance',450);
- await p.fill('#joinCode',key);await p.locator('#leagueJoin button').click();await p.waitForSelector('.idleStage');
+ await p.fill('#joinCode',key);await p.locator('#leagueJoin button').click();
+ await p.locator('.arenaNav [data-to=home]').click();await p.waitForSelector('.idleStage');
  await view('idle',800);
  await action({op:'teams',teams:[['星辰','北斗','银河'],['飞焰','赤羽','焰心'],['轻舟','风帆','远洋'],['听风','林间','落叶']].map(([name,p1,p2])=>({name,p1,p2}))});
  for(let i=0;i<2;i++){

@@ -123,7 +123,7 @@ function persistQueue(){
 }
 async function api(path,body,raw=false){
   if(isClub()&&!path.startsWith('native/'))return onlineRequest(path,body);
-  if(clubWeb)throw clubError('请从应用登录后使用。',401);
+  if(clubWeb||(!localActive&&!path.startsWith('native/')))throw clubError('请先连接社团。',401);
   if(native){
     const answer=await window.webkit.messageHandlers.sgs.postMessage({path,body:body??null});
     if(!answer?.ok)throw Object.assign(new Error(answer?.error||'本机服务暂时无法使用。'),{status:answer?.status||503});
@@ -172,7 +172,7 @@ function accept(data){
     const recent=T.desks.map(m=>m.day).sort().at(-1);
     day=mobile?(T.unified?.matches[0]||T.desks[0]).day:(T.demo && !T.desks.some(m=>m.day===data.today) && recent ? recent : data.today);
     who={};more={};historyFilter={day:'',a:'',b:'',show:'valid',take:60};
-    tab=T.unified?'unified':'home';scope='term';order='points';sideScope='term';
+    tab=T.unified||isClub()&&state.clubRosterVersion===1&&(T.clubRoster?.length||!T.teams.length)?'unified':'home';scope='term';order='points';sideScope='term';
   }
   for(const [id,choice] of Object.entries(who)){
     if((mobile&&mobilePending.length&&!conflict?projected().version:getDesk(id)?.version)!==choice.v) delete who[id];
@@ -190,7 +190,7 @@ function niceFail(text){
 }
 async function refresh(force=false){
   if(loading||busy||syncing||(!force && document.hidden))return;
-  if(clubSwitching||(clubWeb&&!isClub())||(!T&&!isClub()&&safeStorage(clubSession)&&!mobile))return;
+  if(clubSwitching||(!isClub()&&!localActive))return;
   if(!token&&!native&&!isClub()){niceFail('请在 Mac 上打开 SGS 掼蛋积分板，或扫描对应桌码。');return;}
   if(mobile&&dialog.open&&$('[data-action=clearPending]',dialog))return;
   if(mobile && mobilePending.length && !conflict && state) return flushPhone();
@@ -218,7 +218,7 @@ async function refresh(force=false){
   }finally{loading=false;}
 }
 async function write(fields,message,after,onConflict,onFailure){
-  if(busy||syncing)return;
+  if(busy||syncing||clubSwitching||!T)return;
   if(isClub()&&dialog.open&&dialog.dataset.term&&T.id!==dialog.dataset.term){
     dialog.close();return explain('所在学期已变更，请重新打开表单。');
   }
@@ -299,6 +299,7 @@ function networkBar(){
   if(sessionError)return '<div class="alert" role="alert">'+icon('circle-alert')+esc(sessionError)+'</div>';
   if(!connected)return '<div class="alert" role="alert">'+icon('wifi-off')+'暂未连接 Mac，当前显示上次读取的数据。'+btn('retry','重新连接','textBtn')+'</div>';
   if(state.lan && !mobile)return connectionBar();
+  if(localActive&&!mobile)return '<div class="localModeNote" role="status"><strong>本机备用</strong>这里的改动只保存在这台电脑。'+btn('clubPublic','返回社团','outline')+'</div>';
   return '';
 }
 function placement(n){
@@ -791,9 +792,13 @@ dialog.addEventListener('submit',e=>{
     return void write({op:'batch',desk:d.id,version:Number(d.v),results},'已补录并更新积分。');
   }
 });
-window.addEventListener('online',()=>refresh(true));
-window.addEventListener('offline',()=>{if(!native){connected=false;render();}});
+window.addEventListener('online',()=>{
+  if(!T&&!localActive&&!clubSwitching&&!safeStorage(clubPending)&&!$('#joinCode')?.value)void startClubOrLocal();
+  else void refresh(true);
+});
+window.addEventListener('offline',()=>{if(isClub()||mobile&&!native){connected=false;render();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+window.addEventListener('pageshow',event=>{if(event.persisted&&isClub())void refresh(true)});
 function downloadLocal(file,name){
   const url=URL.createObjectURL(file),a=document.createElement('a');
   try{a.href=url;a.download=name;document.body.append(a);a.click()}

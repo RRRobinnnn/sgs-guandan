@@ -21,6 +21,7 @@ const fixture=async()=>{
     const c=await b.newContext({locale:'zh-CN',timezoneId:'Asia/Shanghai',viewport:phone?{width:390,height:844}:{width:1420,height:900},isMobile:phone,hasTouch:phone,reducedMotion:'reduce'});
     await c.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
     const w=await c.newPage();w.setDefaultTimeout(7500);w.on('pageerror',e=>errors.push(eText(e)));
+    if(!phone)await w.addInitScript(()=>sessionStorage.setItem('sgs/local-window/1','1'));
     await w.goto(href);await w.locator('.desk').waitFor();
     return w;
   }

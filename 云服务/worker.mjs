@@ -39,7 +39,7 @@ async function serveSGS(request,env) {
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  let result;
  try{
-   if(route==='/api/health')result=Response.json({app:'sgs',version:'2.1',unifiedVersion:1,unifiedSeasonVersion:1});
+   if(route==='/api/health')result=Response.json({app:'sgs',version:'2.2',unifiedVersion:1,unifiedSeasonVersion:1,clubRosterVersion:1});
    else{
     const incoming=new Headers(request.headers);
     if(incoming.has('X-SGS-Invite'))incoming.set('Authorization','Bearer '+incoming.get('X-SGS-Invite'));
@@ -47,6 +47,7 @@ async function serveSGS(request,env) {
     const req=new Request(request,{headers:incoming});
     if(route.startsWith('/api/ai/')&&typeof clubAdvisor==='function')result=await clubAdvisor(req,env);
     else if(route==='/api/snapshot'&&typeof clubSnapshot==='function')result=await clubSnapshot(req,env);
+    else if(route==='/api/archived'&&typeof archivedTerms==='function')result=await archivedTerms(req,env);
     else result=await league(req,env);
    }
  }catch{result=returnError('服务暂时不可用，请稍后再试。',503)}

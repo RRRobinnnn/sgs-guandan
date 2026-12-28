@@ -148,6 +148,23 @@ function memberList(rows) {
     return {name,role:row.role};
   });
 }
+function updateMembers(t,rows) {
+  const members=memberList(rows);
+  // A roster edit has no player IDs. It cannot distinguish a correction from
+  // a replacement, so only uRename may change an existing linked identity.
+  const old=new Map((t.members||[]).map(p=>[key(p.name),p]));
+  const next=new Map(members.map(p=>[key(p.name),p]));
+  for(const player of t.unified?.players||[]){
+    const k=key(player.name),before=old.get(k),after=next.get(k);
+    check(after?.role!=='teacher','综合赛选手不能登记为指导老师。');
+    if(before?.role==='player'){
+      check(after?.name===before.name,'已绑定综合赛的社员不能删除或直接更名，请在综合赛选手名单中同步更名。');
+    }else if(!before){
+      check(!after,'与独立综合赛选手重名，请先核对身份并使用不同姓名。');
+    }
+  }
+  t.members=members;
+}
 function team(v, id = uid()) {
   check(object(v) && (v.name == null || typeof v.name==='string'), '队伍资料不完整。');
   const p1 = label(v.p1,16), p2 = label(v.p2,16);
@@ -420,8 +437,43 @@ function changeDesk(t,b,rev,scope) {
   }
   m.version++;
 }
-// The individual league is opt-in. It never infers public aliases from private membership
-// or backfills scores from historical fixed-pair matches.
+// These references exist only at the requested revision. A selected directory
+// member gets a normal 16-hex player ID at commit time, never an array index.
+// Keep a namespace for private signups so removing a member does not publish
+// their old name to invited users. The prefix grants no authorization.
+const privateSignup='c1ab';
+function clubEntries(t){
+  const people=t.unified?.players||[],byName=new Map(people.map(p=>[key(p.name),p]));
+  const rows=(t.members||[]).map(({name,role},i)=>{
+    const k=key(name),p=byName.get(k);
+    byName.delete(k);
+    return {id:p?.id??'m-'+i,name,role,linked:true};
+  });
+  for(const {id,name} of byName.values())rows.push({id,name,role:'player',linked:false});
+  return rows;
+}
+function registerClubPlayer(u,name,privateName){
+  check(u.players.length<500,'个人联赛每个学期最多 500 人。');
+  let id=privateName?privateSignup+uid(6):uid();
+  while(!privateName&&id.startsWith(privateSignup))id=uid();
+  check(!u.players.some(p=>p.id===id),'编号分配失败，请重新提交。',409);
+  u.players.push({id,name:label(name,16)});
+  return id;
+}
+function bindClubEntries(t,b){
+  const roster=new Map(clubEntries(t).map(p=>[p.id,p])),seen=new Set(),bound={...b};
+  const fields=b.op==='uOpen'?['players']:Object.hasOwn(b,'flex')?['gd','tx','flex']:['gd','tx'];
+  for(const field of fields){
+    check(Array.isArray(b[field]),'请核对参赛人员。');
+    bound[field]=b[field].map(ref=>{
+      const row=roster.get(ref);
+      check(row?.role==='player'&&!seen.has(ref),'请核对社员，不能重复、代填或选择指导老师。');
+      seen.add(ref);
+      return ref.startsWith('m-')?registerClubPlayer(t.unified,row.name,true):ref;
+    });
+  }
+  return bound;
+}
 function drawUnifiedTables(b,matches,roster) {
   check(Array.isArray(b.gd)&&Array.isArray(b.tx),'请核对参赛人员。');
   const hasFlex=Object.hasOwn(b,'flex')||Object.hasOwn(b,'txSeats');
@@ -661,15 +713,35 @@ function changeUnified(t,b,rev,scope) {
     check(!u.matches.some(m=>m.official),'已登记正式赛，本学期不能再调整场数。',409);
     u.target=b.target;
   }else if(b.op==='uPlayers'||b.op==='uRename'){
+    const directory=new Map((t.members||[]).map(p=>[key(p.name),p.role]));
     if(b.op==='uPlayers'){
       check(Array.isArray(b.names)&&int(b.names.length,1,100)&&u.players.length+b.names.length<=500,
         '一次可加入 1 至 100 人，个人联赛总人数上限为 500。');
-      u.players.push(...b.names.map(name=>({id:uid(),name:label(name,16)})));
-      check(new Set(u.players.map(p=>p.id)).size===u.players.length,'编号分配失败，请重新提交。',409);
-    }else get(u.players,b.player).name=label(b.name,16);
+      for(const raw of b.names){
+        const name=label(raw,16),role=directory.get(key(name));
+        check(role!=='teacher','指导老师不能作为参赛社员。');
+        registerClubPlayer(u,name,role==='player');
+      }
+    }else{
+      const player=get(u.players,b.player),name=label(b.name,16);
+      const oldKey=key(player.name),newKey=key(name);
+      const member=t.members?.find(p=>key(p.name)===oldKey);
+      check(!directory.has(newKey)||oldKey===newKey,'姓名与其他社团成员重复。');
+      if(member){
+        check(member.role==='player','指导老师与选手重名，请先核对社团成员身份。');
+        check(b.syncMember===true,'此选手已关联社团成员，请确认同步更名。');
+        member.name=name;
+      }else{
+        check(!b.syncMember,'此选手没有关联社团成员，请重新核对。');
+      }
+      player.name=name;
+    }
     check(new Set(u.players.map(p=>key(p.name))).size===u.players.length,'公开名单有重名，请使用不同的昵称。');
   }else{
     if(b.op==='uOpen'||b.op==='uDraw'){
+      // Rev was checked before resolving m-* references. Never mutate the
+      // request retained for a concurrent commit retry or receipt replay.
+      b=bindClubEntries(t,b);
       const roster=new Set(u.players.map(p=>p.id));
       const tables=b.op==='uDraw'?drawUnifiedTables(b,u.matches,roster):[b];
       check(u.matches.length+tables.length<=1000,'本学期个人赛记录已满，请新建学期。');
@@ -759,7 +831,7 @@ async function change(db,book,b,scope) {
     for (const m of t.desks) m.version++;
   } else if (op==='members') {
     current(rev,b);
-    t.members=memberList(b.members);
+    updateMembers(t,b.members);
   } else if (op==='teams') {
     check(Array.isArray(b.teams)&&int(b.teams.length,1,100),'一次请添加 1 至 100 支队。');
     t.teams.push(...b.teams.map(x=>team(x)));
@@ -798,7 +870,7 @@ async function snapshot(db, scope, tid, after=null, req=null) {
     await initialize(db);
     row=await statement.first();
   }
-  check(row,'请先由负责人初始化联赛。',503);
+  check(row,'请先由负责人初始化联赛。',scope==='public'?404:503);
   const catalog=JSON.parse(row.catalog);
   const id=row.replay||tid||row.selected;
   if (row.replay) check(catalog.terms.some(x=>x.id===id),'这个学期已移入回收站。',409);
@@ -809,23 +881,166 @@ async function snapshot(db, scope, tid, after=null, req=null) {
     minute:row.editor_minute,count:row.editor_count};
 }
 
-function view(book,scope) {
+// Anonymous reads project known, typed fields from scratch. The snapshot
+// endpoint is owner-only, carries private data and must never be reused here.
+function publicCheck(ok){
+  check(ok,'暂时无法安全显示联赛，请联系负责人。',503);
+}
+function publicId(id){
+  publicCheck(typeof id==='string'&&/^[a-f0-9]{16}$/.test(id));
+  return id;
+}
+function publicTime(at){
+  publicCheck(typeof at==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(at)&&Number.isFinite(Date.parse(at)));
+  return at;
+}
+async function clubDirectory(t,scope,env){
+  const rows=clubEntries(t),names=new Set(rows.map(p=>key(p.name)));
+  const extra=new Set(t.teams.flatMap(x=>[key(x.p1),key(x.p2)]).filter(name=>!names.has(name)));
+  const aliases=new Map(),secret=env?.SGS_OWNER_HASH;
+  publicCheck(typeof secret==='string'&&/^[a-f0-9]{64}$/.test(secret));
+  // Use a keyed, domain-separated public code. No raw name, school number or
+  // unkeyed name digest is sent to visitors, even for people who have not played.
+  if(names.size||scope==='public'&&extra.size){
+    const signer=await crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+    // Process the directory first so legacy-only names cannot displace an existing code.
+    const keys=[...names].sort();
+    if(scope==='public')keys.push(...[...extra].sort());
+    const codes=await Promise.all(keys.map(async name=>{
+      const bytes=await crypto.subtle.sign('HMAC',signer,encoder.encode('SGS roster alias v1\n'+name));
+      // Avoid I/O and digits in labels read aloud or copied from the scoreboard.
+      const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ';
+      return Array.from(new Uint8Array(bytes,0,10),x=>alphabet[x%alphabet.length]).join('');
+    }));
+    const teachers=new Set(rows.filter(p=>p.role==='teacher').map(p=>key(p.name)));
+    const used=new Set([...names,...extra]);
+    keys.forEach((name,i)=>{
+      const teacher=teachers.has(name),title=teacher?'指导老师':'社员';
+      let length=teacher&&teachers.size===1?0:5;
+      let alias=length?title+' '+codes[i].slice(0,length):title;
+      while(used.has(key(alias))){
+        length=length?length+1:5;
+        publicCheck(length<=codes[i].length);
+        alias=title+' '+codes[i].slice(0,length);
+      }
+      used.add(key(alias));
+      aliases.set(name,alias);
+    });
+  }
+  const played=scope==='viewer'?new Set((t.unified?.matches||[]).flatMap(m=>m.players)):null;
+  const clubRoster=rows.map(({id,name,role,linked})=>{
+    publicCheck(role==='player'||role==='teacher');
+    if(!/^m-\d+$/.test(id))publicId(id);
+    const alias=aliases.get(key(name));
+    const known=!linked&&!id.startsWith(privateSignup)&&(scope==='editor'||played?.has(id));
+    return {id,name:scope==='owner'||known?name:alias,alias,role,linked};
+  });
+  return {clubRoster,aliases,played};
+}
+function publicSemester(name,index,aliases){
+  // Free-form term titles may contain names, student numbers or contact details.
+  // Keep common academic labels and replace other titles with a neutral ordinal.
+  const academic=/^(?:SGS\s*)?(?:新学期|体验学期|示例学期|(?:20\d{2}(?:\s*[-–至/]\s*20\d{2})?\s*(?:学年|年)?\s*)?(?:[春夏秋冬]季?|[上下]|第[一二三四1-4])(?:学期|赛季)?(?:联赛)?)$/u;
+  if(typeof name==='string'&&name.length<=32&&academic.test(name)&&!unsafeLabel(name)&&
+     ![...aliases.keys()].some(n=>key(name).includes(n)))return name;
+  return '学期 '+String(index+1).padStart(2,'0');
+}
+function publicDesk(m,first){
+  publicCheck(int(m.number,1,100)&&int(m.version,0,Number.MAX_SAFE_INTEGER)&&typeof m.closed==='boolean');
+  const games=m.games.map(g=>{
+    score(first,g.result);
+    publicCheck(typeof g.void==='boolean'&&typeof g.changed==='boolean');
+    const source=['负责人','记分员','补录'].includes(g.source)?g.source:'联赛';
+    return {id:publicId(g.id),result:g.result,void:g.void,changed:g.changed,source,time:publicTime(g.time)};
+  });
+  return {id:publicId(m.id),a:publicId(m.a),b:publicId(m.b),day:activityDay(m.day),
+    number:m.number,version:m.version,closed:m.closed,games};
+}
+function publicUnified(u,aliases){
+  publicCheck(u.schema===1&&int(u.target,4,12));
+  const players=u.players.map(p=>({id:publicId(p.id),name:aliases.get(key(p.name))}));
+  const roster=new Set(players.map(p=>p.id));
+  const matches=u.matches.map(m=>{
+    const ids=unifiedSeats(m.players,m.game,roster);
+    publicCheck(int(m.number,1,99)&&int(m.sequence,1,1000)&&int(m.version,1,206)&&
+      typeof m.official==='boolean'&&typeof m.slow==='boolean'&&[30,35,40].includes(m.minutes)&&
+      ['open','submitted','confirmed','hold','void'].includes(m.status)&&m.penalties.every(x=>ids.includes(x)));
+    const rounds=m.rounds.map(r=>{
+      if(m.game==='gd')return unifiedRound(m,r);
+      const row={chips:r.chips,hands:r.hands,wait:r.wait,missed:r.missed};
+      if(Object.hasOwn(r,'duration'))row.duration=r.duration;
+      if(Object.hasOwn(r,'firstOut'))row.firstOut=r.firstOut;
+      return unifiedRound(m,row);
+    });
+    return {id:publicId(m.id),sequence:m.sequence,day:activityDay(m.day),number:m.number,
+      game:m.game,players:ids,official:m.official,minutes:m.minutes,slow:m.slow,started:publicTime(m.started),
+      version:m.version,status:m.status,rounds,penalties:[...m.penalties],signer:'',reviewer:'',log:[]};
+  });
+  const result={schema:1,target:u.target,players,matches};
+  if(u.season)result.season=u.season.slice(-1).map(({op,at,through})=>{
+    publicCheck(['uReview','uSeal','uReopen'].includes(op)&&int(through,1,matches.length));
+    return {op,at:publicTime(at),through};
+  });
+  return result;
+}
+async function publicView(book,env){
+  const base={role:'viewer',public:true,clubRosterVersion:1,rev:book.rev,today:today(),selected:publicId(book.selected),lan:''};
+  if(book.unchanged)return {...base,unchanged:true};
+  const t=book.term;
+  const {clubRoster,aliases}=await clubDirectory(t,'public',env);
+  const terms=book.catalog.terms.map(({id,name},i)=>({id:publicId(id),name:publicSemester(name,i,aliases),demo:false}));
+  const active=get(terms,t.id);
+  score(t.first,'A2');
+  const teams=t.teams.map(x=>{
+    const p1=aliases.get(key(x.p1)),p2=aliases.get(key(x.p2));
+    publicCheck(typeof x.retired==='boolean');
+    return {id:publicId(x.id),p1,p2,name:p1+' · '+p2,retired:x.retired};
+  });
+  const term={...active,first:t.first,teams,desks:t.desks.map(m=>publicDesk(m,t.first)),clubRoster};
+  if(t.calendar){
+    const c=t.calendar;
+    term.calendar={id:publicId(c.id),roster:c.roster.map(publicId),rounds:c.rounds.map(r=>({
+      day:activityDay(r.day),bye:r.bye===null?null:publicId(r.bye),
+      pairs:r.pairs.map(pair=>[publicId(pair[0]),publicId(pair[1])])
+    }))};
+  }
+  if(t.unified)term.unified=publicUnified(t.unified,aliases);
+  return {...base,term,terms,unifiedVersion:1,unifiedSeasonVersion:1,...(term.unified?{serverTime:now()}:{}),
+    standings:standings(term),ruleLocked:ruleLocked(term),bin:[],warning:''};
+}
+async function readPublic(env,params){
+  publicCheck(typeof env?.SGS_OWNER_HASH==='string'&&/^[a-f0-9]{64}$/.test(env.SGS_OWNER_HASH));
+  const tid=params.get('term'),after=params.get('after');
+  check([...params.keys()].every(k=>['term','after'].includes(k)&&params.getAll(k).length===1)&&
+    (tid===null||/^[a-f0-9]{16}$/.test(tid))&&(after===null||/^\d{1,15}$/.test(after)),'请核对学期和版本号。');
+  const book=await snapshot(env.DB,'public',tid,after===null?null:Number(after));
+  return publicView(book,env);
+}
+
+async function view(book,scope,env) {
   if (book.unchanged) return book;
   const {_bin=[],_order,...term}=book.term;
+  const {clubRoster,played}=await clubDirectory(term,scope,env);
+  term.clubRoster=clubRoster;
   if(scope!=='owner')delete term.members;
+  if(scope!=='owner'&&term.unified){
+    const labels=new Map(clubRoster.map(p=>[p.id,p.name]));
+    const players=term.unified.players.filter(p=>!played||played.has(p.id)).map(p=>({id:p.id,name:labels.get(p.id)}));
+    term.unified={...term.unified,players};
+  }
   if(scope!=='owner'&&term.unified?.season){
     const season=term.unified.season.slice(-1).map(({op,at,through})=>({op,at,through}));
     term.unified={...term.unified,season};
   }
   if(scope==='viewer'&&term.unified){
-    const u=term.unified,seen=new Set(u.matches.flatMap(m=>m.players));
-    term.unified={...u,players:u.players.filter(p=>seen.has(p.id)),
+    const u=term.unified;
+    term.unified={...u,
       matches:u.matches.map(m=>({...m,signer:'',reviewer:'',log:[]}))};
   }
   const bin=scope==='owner' ? [...book.catalog.archived,..._bin]
     .map(({id,kind,name,when,games,individual})=>({id,kind,name,when,games,...(individual!=null?{individual}:{})}))
     .reverse().sort((a,b)=>b.when.localeCompare(a.when)) : [];
-  return {role:scope,unifiedVersion:1,unifiedSeasonVersion:1,today:today(),...(term.unified?{serverTime:now()}:{}),
+  return {role:scope,unifiedVersion:1,unifiedSeasonVersion:1,clubRosterVersion:1,today:today(),...(term.unified?{serverTime:now()}:{}),
     rev:book.rev,selected:book.selected,term,terms:book.catalog.terms,
     standings:standings(term),bin,ruleLocked:ruleLocked(book.term),warning:'',lan:''};
 }
@@ -854,7 +1069,7 @@ async function commit(db,book,auth,req,proof,insertOnly=false) {
   const result=await db.batch(statements);
   return result[0].meta.changes===1;
 }
-async function write(db,auth,b) {
+async function write(db,auth,b,env) {
   check(typeof b.op==='string' && ownerOps.has(b.op),'找不到该操作。');
   check(auth.scope==='owner' || editOps.has(b.op),'此操作需要负责人权限。',403);
   check(typeof b.req==='string' && /^[a-f0-9]{16,64}$/.test(b.req),'缺少本次操作编号。');
@@ -864,12 +1079,12 @@ async function write(db,auth,b) {
     const book=await snapshot(db,auth.scope,b.term,null,b.req);
     if (book.proof) {
       check(book.proof===proof,'该操作编号已用于其他内容，请核对记录。',409);
-      return view(book,auth.scope);
+      return view(book,auth.scope,env);
     }
     await change(db,book,b,auth.scope);
     if (await commit(db,book,auth,b.req,proof)) {
       book.rev++;
-      return view(book.term ? book : await snapshot(db,auth.scope,book.selected),auth.scope);
+      return view(book.term ? book : await snapshot(db,auth.scope,book.selected),auth.scope,env);
     }
     if (auth.scope==='editor') {
       const active=await db.prepare("SELECT digest FROM sgs_invites WHERE scope='editor'").first();
@@ -884,6 +1099,10 @@ async function write(db,auth,b) {
 export async function league(request,env) {
   try {
     const {pathname,searchParams}=new URL(request.url);
+    if(pathname==='/api/public'){
+      check(request.method==='GET','此接口只支持读取。',405);
+      return reply(await readPublic(env,searchParams));
+    }
     const allowed={'/api/read':['GET'],'/api/write':['POST'],'/api/invites':['GET','POST'],'/api/receipt':['GET']}[pathname];
     check(allowed,'没有找到该接口。',404);
     check(allowed.includes(request.method),'此接口不支持这种请求方式。',405);
@@ -904,12 +1123,12 @@ export async function league(request,env) {
     }
     if (pathname==='/api/write') {
       check(auth.scope!=='viewer','此邀请码仅供查看，不能修改成绩。',403);
-      return reply(await write(db,auth,await input(request)));
+      return reply(await write(db,auth,await input(request),env));
     }
     const tid=searchParams.get('term')||null, after=searchParams.get('after')||null;
     check(!tid || /^[a-f0-9]{16}$/.test(tid),'学期编号无效。');
     check(!after || /^\d{1,15}$/.test(after),'版本号无效。');
-    return reply(view(await snapshot(db,auth.scope,tid,after===null?null:Number(after)),auth.scope));
+    return reply(await view(await snapshot(db,auth.scope,tid,after===null?null:Number(after)),auth.scope,env));
   } catch (error) {
     if (error instanceof Refusal) return reply({error:error.message},error.status);
     return reply({error:'联赛服务暂时不可用，请稍后重试并核对最新积分。'},503);

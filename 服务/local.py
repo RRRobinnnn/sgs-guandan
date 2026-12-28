@@ -54,7 +54,9 @@ def perform(hub, command):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir",type=Path,required=True)
-    directory=parser.parse_args().data_dir
+    parser.add_argument("--blank", action="store_true", help="Start a new scorebook without demo games")
+    args=parser.parse_args()
+    directory=args.data_dir
     os.umask(0o077)
     directory.mkdir(mode=0o700,parents=True,exist_ok=True)
     with (directory/".running").open("a") as handle:
@@ -62,7 +64,7 @@ def main():
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return 9
-        hub=Hub(directory,None)
+        hub=Hub(directory,None,demo=not args.blank)
         try:
             for raw in sys.stdin.buffer:
                 try:

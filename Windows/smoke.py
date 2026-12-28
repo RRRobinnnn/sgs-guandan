@@ -168,6 +168,10 @@ def run(serving, exclusive, in_use):
             except in_use:
                 pass
             resources(hub)
+            fresh = request(hub, "/api/read")
+            assert len(fresh["terms"]) == 1 and not fresh["term"]["demo"]
+            assert not fresh["term"]["teams"] and not fresh["term"]["desks"] and not fresh["standings"]
+            assert not fresh["term"].get("unified") and not fresh["bin"]
             request(hub, "/api/read", auth="", status=403)
             request(hub, "/api/read", extra={"Host": "invalid.test"}, status=403)
             request(hub, "/api/read", extra={"Origin": "http://invalid.test"}, status=403)

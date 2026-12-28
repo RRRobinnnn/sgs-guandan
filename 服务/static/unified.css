@@ -61,8 +61,10 @@
 .u-hands b{display:block;color:var(--ink);font:620 17px/1.7 var(--digits)}
 .u-panel>.u-actions{margin-top:16px}
 .u-player-grid,.u-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:10px}
-.u-player.btn{display:grid;border:1px solid var(--line);background:var(--raised);padding:15px 12px;justify-content:stretch;gap:4px;overflow-wrap:anywhere;text-align:left}
-.u-player small{color:var(--muted);font-weight:460}
+.u-member,.u-teacher{display:grid;align-content:center;border:1px solid var(--line);border-radius:10px;background:var(--raised);padding:15px 12px;justify-content:stretch;gap:4px;overflow-wrap:anywhere;text-align:left;font-size:15px;line-height:1.4}
+.u-pending{background:var(--fog)}
+.u-member small,.u-teacher small,.u-dialog .u-alias{display:block;color:var(--muted);font-weight:460;overflow-wrap:anywhere}
+.u-player small:last-child{color:var(--mint)}
 .u-dialog.u-wide{width:min(680px,calc(100% - 24px))}
 .u-dialog h3{margin-block:18px 6px}
 .u-dialog .dialogBody>h3:first-child{margin-top:0}
@@ -122,10 +124,27 @@
 .u-table-head{margin-bottom:0}
 .u-table-head .u-match-tabs{flex:1 1 380px}
 .u-table-head .u-match-tabs .btn{font-size:13px}
-.u-dialog .u-draw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,236px),1fr));gap:8px 14px;max-height:36vh;overflow:auto;padding:4px}
-.u-dialog .u-assignment{display:grid;grid-template-columns:1fr minmax(98px,.8fr);align-items:center;gap:6px;padding:6px 0;margin:0;border-bottom:1px solid var(--line)}
+.u-dialog.u-wide:has([data-member-list]){max-width:min(94vw,880px);width:100%}
+.u-dialog form:has([data-member-list]){gap:11px}
+.u-dialog form:has([data-member-list]) .u-tip{margin:0;line-height:1.55}
+.u-dialog .u-quick,.u-dialog .u-filter{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:7px 12px;font-size:14px}
+.u-dialog .u-filter input[type=search]{flex:1 1 125px;min-width:0;min-height:41px;padding:8px 12px;border:1px solid var(--line);color:var(--ink);background:var(--well)}
+.u-dialog .u-filter .tick{min-height:38px;margin:0;font-size:14px}
+.u-dialog .u-draw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,231px),1fr));gap:6px 8px;max-height:clamp(171px,35dvh,340px);overflow:auto;padding:4px}
+.u-dialog .u-assignment{display:grid;grid-template-columns:minmax(0,1fr) 105px;align-items:center;gap:4px;padding:3px 5px;margin:0;border:1px solid var(--line);border-radius:10px}
+.u-dialog .u-assignment label{display:flex;flex-direction:row;align-items:center;cursor:pointer;min-height:44px;margin:0;padding:3px 0 3px 4px;gap:8px}
+.u-assignment input[type=checkbox],.u-dialog .u-check input{width:18px;height:18px;min-height:0;flex:none;padding:0;margin:0;accent-color:var(--mint)}
+.u-dialog .u-assignment select{padding:6px;width:100%;font-size:14px;min-height:42px;border:1px solid var(--line);background:var(--well)}
+.u-dialog .u-assignment.u-picked{border-color:var(--mint);background:var(--fog)}
+.u-dialog .u-assignment.u-busy{opacity:.55}
+.u-dialog .u-assignment.u-busy label{cursor:default}
+.u-dialog #uSelection{margin:0;white-space:pre-line;line-height:1.55}
+@media(min-height:620px){
+  .u-dialog:has([data-member-list]){scroll-padding-block:72px 18dvh}
+  .u-dialog #uSelection{position:sticky;bottom:0;z-index:2;background:var(--raised);border:1px solid var(--line);max-height:24dvh;overflow:auto}
+}
+.u-dialog input[type=checkbox]:focus-visible{outline-offset:1px}
 .u-assignment small{display:block;color:var(--gold)}
-.u-assignment:has(:disabled){opacity:.5}
 .u-table-head .u-match-tabs .btn.dark{background:var(--fog);border-color:var(--mint);color:var(--mint);box-shadow:none}
 .u-table-head .u-match-tabs .btn.dark:hover{filter:none;color:var(--mint)}
 .u-room .u-actions .btn{min-height:44px}
@@ -154,6 +173,14 @@
 .u-draft{color:var(--muted);font-size:13px;line-height:1.55;display:flex;gap:10px;align-items:center;margin:8px 0 14px}
 .u-draft .btn{padding:6px 11px;min-width:80px}
 @media(max-width:540px){
+  .u-dialog .u-quick .u-switch .btn{min-height:42px;padding-inline:5px}
+  .u-dialog .u-assignment select{font-size:16px}
+  .u-dialog .u-draw-grid{max-height:30dvh}
+  .u-dialog .u-filter input[type=search]{font-size:16px}
+  .u-dialog #uSelection{padding:9px 11px;font-size:13px}
+  .u-player-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .u-member,.u-teacher{font-size:14px;padding:12px 9px}
+  .u-table-head .u-actions{order:-1;width:100%}
   .u-room>.u-switch:has([data-key=season]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   .u-room>.u-switch:has([data-key=season])>.btn{padding-inline:3px}
   .u-dialog .u-entry[data-unit=net]>.u-fields:not(.u-observations){grid-template-columns:1fr}

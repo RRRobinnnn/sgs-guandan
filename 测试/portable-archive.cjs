@@ -5,11 +5,12 @@ const assert=require('node:assert/strict');
 const {once}=require('node:events');
 const {execFileSync,spawn}=require('node:child_process');
 
-async function checkArchive(app){
+async function checkArchive(app,demo=true){
   const act=k=>app.locator('button[data-action="'+k+'"]:visible').first();
   const dialog=app.locator('dialog[open]'),form=dialog.locator('form[data-form=recover]');
   const original=await app.evaluate(()=>({term:T,rev:state.rev,count:state.terms.length}));
-  assert.ok(original.term.demo&&original.term.unified);
+  assert.equal(original.term.demo,demo);
+  assert.ok(original.term.unified);
   await act('archive').click();
   const [download]=await Promise.all([app.waitForEvent('download'),act('saveArchive').click()]);
   assert.match(download.suggestedFilename(),/\.json$/);
@@ -61,6 +62,7 @@ async function run(){
     const errors=[];
     app.on('pageerror',e=>errors.push(e.name));
     app.setDefaultTimeout(9000);
+    await app.addInitScript(()=>sessionStorage.setItem('sgs/local-window/1','1'));
     await app.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
     await app.goto(String(url).trim());
     await app.locator('.arenaNav').waitFor();

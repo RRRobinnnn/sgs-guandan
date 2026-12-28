@@ -81,6 +81,10 @@ let score = URL(fileURLWithPath:CommandLine.arguments[1], isDirectory:true).appe
     func applicationDidFinishLaunching(_ note:Notification) {
         guard !FileManager.default.fileExists(atPath:service.dataDirectory.path),
               FileManager.default.fileExists(atPath:index.path) else {exit(8)}
+        do {
+            try FileManager.default.moveItem(at: directory.appendingPathComponent("fixture-book"),
+                                             to: service.dataDirectory)
+        } catch { exit(8) }
         desktop=isolatedBoard(nil)
         if display, let window=desktop?.window {
             // Opt-in occlusion test. Never activate, take focus, or intercept user clicks.

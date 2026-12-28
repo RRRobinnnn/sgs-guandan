@@ -19,7 +19,7 @@ function memberPanel(){
     btn('editMembers',rows.length?'编辑名单':'添加成员','outline')+'</div>'+
     '<p>待组队 <b>'+waiting.length+'</b>　已组队 '+(players.length-waiting.length)+'　指导老师 '+(teachers.map(t=>esc(t.name)).join('、')||'未登记')+'</p>'+
     '<div class="memberGrid">'+waiting.map(x=>btn('pickMember',esc(x.name),'memberPick',{index:rows.indexOf(x)},'aria-pressed="false"')).join('')+'</div>'+
-    '<p class="hint" aria-live="polite" id="pairHint">'+hint+'</p><small>名单仅管理员可见。组队后，两位队员的名字会显示给持码成员。</small></section>';
+    '<p class="hint" aria-live="polite" id="pairHint">'+hint+'</p><small>访客用社员代号查看名册和成绩。固定搭档的队员姓名对持码成员可见。</small></section>';
 }
 function pickMember(el){
   if(!cloudAdmin())return;
@@ -36,7 +36,7 @@ function pickMember(el){
 function editMembers(){
   if(!cloudAdmin())return;
   const list=role=>esc((T.members||[]).filter(m=>m.role===role).map(m=>m.name).join('\n'));
-  show('编辑社团成员',form('members','<p class="hint">每行一个姓名或昵称，可保留英文名中的空格。名单修改不会更改已建队伍和历史成绩。</p>'+
+  show('编辑社团成员',form('members','<p class="hint">每行一个姓名或昵称，可保留英文名中的空格。已参赛社员请在「综合赛 → 社员」点开战绩后更正姓名，不能直接删除或改为老师。已建固定队保持原样。</p>'+
     '<label>社员<textarea name="player" spellcheck="false" rows="9">'+list('player')+'</textarea></label>'+
     '<label>指导老师<textarea name="teacher" spellcheck="false" rows="2">'+list('teacher')+'</textarea></label>',
     '保存名单',{rev:state.rev}),'memberEditor');

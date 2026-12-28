@@ -13,6 +13,10 @@ import package, runtime
 root=Path(sys.argv[1])
 package.copy_score(Path('../服务').resolve(),root/'score')
 runtime.install(root)
+sys.path.insert(0,str(root/'score'))
+from league import Book
+(root/'data').mkdir()
+Book(root/'data',demo=True)
 page=root/'score/static/index.html'
 html=page.read_text('utf-8')
 policy="""<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; form-action 'none'">"""

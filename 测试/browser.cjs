@@ -51,6 +51,7 @@ async function checkSize(p,name){
    session=await start();
    browser=await chromium.launch({executablePath:chrome,headless:true,args:['--disable-background-networking','--no-first-run','--disable-extensions','--disable-sync']});
    const c=await browser.newContext({locale:'zh-CN',timezoneId:'Asia/Shanghai',viewport:{width:1440,height:900},reducedMotion:'reduce'});
+   await c.addInitScript(()=>sessionStorage.setItem('sgs/local-window/1','1'));
    const p=await c.newPage();
    attach(p);
    await p.goto(session.url);

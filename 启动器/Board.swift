@@ -132,6 +132,10 @@ final class Board: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
             container.addSubview(drag)
         }
         let controller = web.configuration.userContentController
+        #if SGS_OFFLINE_TEST
+        controller.addUserScript(WKUserScript(source: "sessionStorage.setItem('sgs/local-window/1','1')",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #endif
         let script = "window.SGSDevice='" + (mobile ? "phone" : "desktop") + "';" +
             (secret.map { "window.SGSPhoneID='" + String($0.suffix(12)) + "';" } ?? "")
         controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))

@@ -28,6 +28,11 @@ if sys.argv[2]:
 else:
     package.copy_score(Path('服务').resolve(),root/'score')
     runtime.install(root)
+sys.path.insert(0,str(root/'score'))
+from league import Book
+data=Path(sys.argv[1]).parent/'fixture-book'
+data.mkdir()
+Book(data)
 page=root/'score/static/index.html'
 html=page.read_text('utf-8')
 assert '<head>' in html

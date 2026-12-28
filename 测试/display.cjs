@@ -34,6 +34,7 @@ module.exports=async function({fs,path,cp,assert,work,entry,session,browser,shot
  await p.exposeBinding('bridgeForTest',(_,msg)=>send(msg));
  await p.addInitScript(()=>{
    window.SGSDevice='desktop';
+   sessionStorage.setItem('sgs/local-window/1','1');
    window.webkit={messageHandlers:{sgs:{postMessage:m=>window.bridgeForTest(m)}}};
  });
  const it=(action,extra='')=>p.locator('[data-action="'+action+'"]'+extra+':visible').first();

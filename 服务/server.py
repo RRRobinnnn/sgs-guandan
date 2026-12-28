@@ -197,9 +197,9 @@ class LocalServer(ThreadingHTTPServer):
 
 
 class Hub:
-    def __init__(self, directory, port):
+    def __init__(self, directory, port, *, demo=True):
         self.admin = secrets.token_urlsafe(30)
-        self.book = Book(directory)
+        self.book = Book(directory, demo=demo)
         self.lan = None
         self.pulses = {}
         self.lock = RLock()
@@ -269,6 +269,7 @@ def main():
     opts = argparse.ArgumentParser()
     opts.add_argument("--data-dir", type=Path, required=True)
     opts.add_argument("--port", type=int, default=0)
+    opts.add_argument("--blank", action="store_true", help="Start a new scorebook without demo games")
     args = opts.parse_args()
     os.umask(0o077)
     args.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -281,7 +282,7 @@ def main():
         signal.signal(signal.SIGTERM, lambda *_: stopped.set())
         signal.signal(signal.SIGINT, lambda *_: stopped.set())
         parent = os.getppid()
-        hub = Hub(args.data_dir, args.port)
+        hub = Hub(args.data_dir, args.port, demo=not args.blank)
         try:
             print("http://127.0.0.1:%s/#admin=%s" % (hub.local.server_port, hub.admin), flush=True)
             while not stopped.wait(2):

@@ -117,9 +117,9 @@ let score = root.appendingPathComponent("score",isDirectory:true)
             """)
         try require(exports==["png"])
         try await step("poster canvas and save during simulated cloud session","""
-            const before=cloudCode;
+            const before=cloudCode,beforeRole=cloudRole;
             try{
-                cloudCode='offline-fixture';
+                cloudCode='offline-fixture';cloudRole='owner';
                 if(!isClub())return false;
                 await previewPoster();
                 const c=dialog.querySelector('canvas');
@@ -127,7 +127,7 @@ let score = root.appendingPathComponent("score",isDirectory:true)
                 await storePoster();
                 await exportClubXlsx();
                 return true;
-            }finally{cloudCode=before;if(dialog.open)dialog.close()}
+            }finally{cloudCode=before;cloudRole=beforeRole;if(dialog.open)dialog.close()}
             """)
         try require(exports==["png","png","xlsx"])
         try await step("local workbook and JSON backup","""

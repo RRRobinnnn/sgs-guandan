@@ -1,5 +1,5 @@
 'use strict';
-// View state belongs to a window. The scorebook on the Mac is the only source of standings.
+// View state belongs to a window. The shared term is selected by the server.
 let selected='', roundAt=-1, lastUndo=null, undoTimer=null, reportScope='term', reportResult=null, aiBusy=false;
 let projecting=false, showMode='term', showOffset=0, rotate=true, rotateTimer=null, trendTeams=['',''],trendDay='';
 let dealt=false, rollBefore={}, podiumBefore={}, activePlan='';
@@ -438,13 +438,14 @@ function render(){
     if(replacement&&before.id==='findTeam')replacement.setSelectionRange(before.selectionStart,before.selectionEnd);
   }
 }
-if(native)window.sgsScorebookReady=()=>Boolean(T&&state&&root.querySelector('.appFrame #content .bodyPage'));
+if(native)window.sgsScorebookReady=()=>Boolean(T&&state&&root.querySelector('.appFrame #content .bodyPage')||
+  !T&&!clubSwitching&&root.querySelector('.clubCover [data-action="clubLocal"]'));
 if(native)window.sgsUpdateStatus=()=>{
   if(cloudUnsent||safeStorage(clubPending)||safeStorage(previousReceipt)||mobilePending.length||SGSLeague.hasReceipt())return 'pending';
   if(busy||syncing||aiBusy||clubSwitching||receiptBusy)return 'busy';
   if(dialog.open||document.querySelector('[data-action="backPick"]'))return 'editing';
   if(projecting||inCinema()||document.body.classList.contains('u-full'))return 'presenting';
-  if(!T||!state)return document.querySelector('.boot [data-action="retry"],.boot [data-action="clubRetry"]')?'offline':'loading';
+  if(!T||!state)return document.querySelector('.clubCover,.boot [data-action="retry"],.boot [data-action="clubRetry"]')?'offline':'loading';
   if(state.lan)return 'sharing';
   return 'ready';
 };
@@ -497,7 +498,6 @@ document.addEventListener('keydown',e=>{
 });
 startClubOrLocal();
 setInterval(()=>refresh(),2300);
-window.addEventListener('online',()=>refresh(true));
 
 async function archiveDialog(){
   if(!canLocalArchive())return;

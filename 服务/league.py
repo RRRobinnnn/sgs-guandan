@@ -550,7 +550,7 @@ def change(book, body, phone=None):
 
 
 class Book:
-    def __init__(self, directory):
+    def __init__(self, directory, *, demo=True):
         self.file = Path(directory) / "scorebook-v1.json"
         self.lock = threading.RLock()
         self.links = {}
@@ -580,8 +580,8 @@ class Book:
                         if g["source"]=="示例" and "T16:62:" in g["time"]:
                             g["time"]=g["time"].replace("T16:62:","T17:02:")
         else:
-            demo = experience()
-            self.data = dict(format=1, terms=[demo], rev=1, selected=demo["id"])
+            first = experience() if demo else dict(id=uid(), name="新学期", demo=False, first=5, teams=[], desks=[])
+            self.data = dict(format=1, terms=[first], rev=1, selected=first["id"])
             self.save(self.data)
 
     @staticmethod

@@ -41,7 +41,7 @@ final class LocalService {
               FileManager.default.isReadableFile(atPath: script.path) else { throw Fault.unavailable }
         let process = Process()
         process.executableURL = python
-        process.arguments = ["-I", "-B", "-S", "-u", script.path, "--data-dir", dataDirectory.path]
+        process.arguments = ["-I", "-B", "-S", "-u", script.path, "--data-dir", dataDirectory.path, "--blank"]
         process.currentDirectoryURL = script.deletingLastPathComponent()
         // The scoring process never needs provider credentials.
         process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "zh_CN.UTF-8"]

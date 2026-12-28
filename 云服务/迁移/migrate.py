@@ -21,7 +21,7 @@ PUBLIC = {
     "更新": "public-key.txt",
     "服务": "local.py server.py archives.py league.py workbook.py unified.py",
     "联机引擎": "engine.mjs schema.sql",
-    "云服务": "package-site.mjs snapshot.mjs advisor.mjs advisor.sql worker.mjs cutaway.web.mp4",
+    "云服务": "package-site.mjs snapshot.mjs archived.mjs advisor.mjs advisor.sql worker.mjs cutaway.web.mp4",
     "启动器": ("main.swift Board.swift LocalService.swift AI.swift CredentialStore.swift "
             "UpdateCore.swift UpdateTransfer.swift Updates.swift InstallUpdate.swift "
             "Analysis.swift ServiceCheck.swift icon.swift build.sh package.py runtime.py dmg.sh"),
@@ -68,7 +68,7 @@ def copy_public(root, dest, origin, tag, env):
             if name == "cloud.js":
                 for key in ("sgs/online-session/1", "sgs/online-pending/1", "sgs/signer"):
                     text = substitute(text, key, key + "/" + tag)
-                text = substitute(text, '<a href="' + DOWNLOAD +
+                text = substitute(text, '<a class="clubGet" href="' + DOWNLOAD +
                                   '" target="_blank" rel="noopener noreferrer">下载桌面版</a>',
                                   "<span>社团联赛</span>")
             if name == "live.js":

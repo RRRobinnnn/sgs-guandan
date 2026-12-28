@@ -2,16 +2,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,createHash} from 'node:crypto';
 import {isolated} from '../联机引擎/test-db.mjs';
 
 const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const js=[source('联机引擎/engine.mjs'),source('云服务/snapshot.mjs'),source('云服务/advisor.mjs'),
-  'const files={};',source('云服务/worker.mjs')].join('\n');
+  source('云服务/archived.mjs'),'const files={};',source('云服务/worker.mjs')].join('\n');
 const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 const uid=()=>randomBytes(12).toString('hex');
 const day='2028-02-29';
 const roster=n=>Array.from({length:n},(_,i)=>({name:'试验队'+i,p1:'甲'+i,p2:'乙'+i}));
+const persisted=({clubRoster,...term})=>term;
 function session(t){
   const {owner,sql,env}=isolated();
   t.after(()=>sql.close());
@@ -89,13 +90,76 @@ async function populated(t){
   const latest=await s.write(id,{op:'archiveDesk',desk:removed,version:0,rev:other.rev});
   return {...s,id,latest,removed,editor,viewer};
 }
+test('only an owner with matching private copies can remove archived terms, never the live roster',async t=>{
+  const s=await populated(t);
+  let book=await s.read();
+  const expected=new Map();
+  for(let i=0;i<15;i++){
+    const id=book.term.id;
+    if(i)book=await s.write(id,{op:'teams',teams:roster(2)});
+    expected.set(id,s.payload(id));
+    book=await s.write(id,{op:'archiveTerm',rev:book.rev});
+  }
+  const live=book.term.id,members=Array.from({length:27},(_,i)=>({name:'虚构'+i,role:i?'player':'teacher'}));
+  book=await s.write(live,{op:'members',members,rev:book.rev});
+  const original=s.payload(live);
+  assert.equal(book.bin.length,15);
+  const route=id=>'archived?item='+id;
+  const backups=[];
+  for(const item of book.bin){
+    const raw=await s.api(route(item.id));
+    assert.equal(raw.rev,book.rev);
+    assert.equal(raw.payload,expected.get(raw.entry.term));
+    assert.equal(raw.sha256,createHash('sha256').update(raw.payload).digest('hex'));
+    backups.push({id:item.id,sha256:raw.sha256});
+  }
+  const body={op:'purgeArchivedTerms',rev:book.rev,backups};
+  for(const [code,status] of [[s.editor,403],[s.viewer,403],['',401]]){
+    await s.api(route(backups[0].id),undefined,status,code);
+    await s.api('archived',body,status,code);
+  }
+  await s.api('archived',{...body,backups:[]},400);
+  await s.api('archived',{...body,backups:[backups[0],backups[0]]},400);
+  await s.api('archived',{...body,rev:book.rev-1},409);
+  await s.api('archived',{...body,backups:[{...backups[0],sha256:'0'.repeat(64)}]},409);
+  await s.api('archived',{...body,backups:[{...backups[0],id:live}]},404);
+  await s.api(route(live),undefined,404);
+  s.env.DB.failAt=1;
+  await s.api('archived',body,503);
+  delete s.env.DB.failAt;
+  assert.equal((await s.read()).rev,book.rev);
+  assert.equal(s.terms(),16);
+  for(const [id,raw] of expected)assert.equal(s.payload(id),raw);
+  const one=await Promise.all([s.api('archived',body,0),s.api('archived',body,0)]);
+  assert.deepEqual(one.map(r=>r.status).sort(),[200,409]);
+  assert.deepEqual(one.find(r=>r.status===200).value,{rev:book.rev+1,removed:15});
+  assert.equal(s.terms(),1);assert.equal(s.payload(live),original);
+  assert.deepEqual((await s.read()).bin,[]);
+  assert.deepEqual((await s.read()).term.members,members);
+  await s.api('archived',body,409);
+});
+test('a concurrent restore prevents removal even if the previous digest matches',async t=>{
+  const s=await populated(t);
+  const book=await s.write(s.id,{op:'archiveTerm',rev:s.latest.rev}),id=book.bin[0].id;
+  const raw=await s.api('archived?item='+id);
+  s.env.DB.before=async()=>{
+    delete s.env.DB.before;
+    await s.write(book.term.id,{op:'restoreItem',item:id,name:'恢复中的学期',rev:book.rev});
+  };
+  await s.api('archived',{op:'purgeArchivedTerms',rev:book.rev,backups:[{id,sha256:raw.sha256}]},409);
+  assert.equal(s.terms(),2);assert.equal((await s.read()).term.id,s.id);
+});
 test('directory edits preserve scored hands, scheduled rounds and standings',async t=>{
   const s=await populated(t),before=await s.read();
   assert.ok(before.standings.length>0);
   const members=[{name:'未组队甲',role:'player'},{name:'合成老师',role:'teacher'}];
   const after=await s.write(s.id,{op:'members',members,rev:before.rev});
   assert.deepEqual(after.standings,before.standings);
-  assert.deepEqual(after.term,{...before.term,members});
+  assert.deepEqual(persisted(after.term),{...persisted(before.term),members});
+  assert.equal(after.clubRosterVersion,1);
+  assert.deepEqual(after.term.clubRoster.map(({id,role,name})=>({id,role,name})),
+    members.map((m,i)=>({...m,id:'m-'+i})));
+  assert.equal('clubRoster' in JSON.parse(s.payload(s.id)),false);
   assert.deepEqual((await s.read()).term,after.term);
 });
 function normalized(term){
@@ -200,7 +264,7 @@ test('only owner can save or restore; unknown metadata, removed desks and creden
   }
   s.sql.prepare('UPDATE sgs_terms SET payload=? WHERE id=?').run(JSON.stringify(stored),s.id);
   const backup=await s.backup(s.id);
-  assert.deepEqual(backup,{format:'sgs-guandan-term',version:1,term:s.latest.term});
+  assert.deepEqual(backup,{format:'sgs-guandan-term',version:1,term:persisted(s.latest.term)});
   const raw=JSON.stringify(backup);
   for(const token of [s.removed,s.editor,s.viewer,'_bin','_order','"role"','"token"'])assert.ok(!raw.includes(token));
   assert.equal(s.sql.prepare('SELECT rev FROM sgs_club').get().rev,s.latest.rev);
@@ -224,7 +288,7 @@ test('cross-instance import preserves active/closed desks, public signatures, ch
   const sourceIDs=[backup.term.id,backup.term.calendar.id,...backup.term.teams.map(x=>x.id),
     ...backup.term.desks.flatMap(x=>[x.id,...x.games.map(g=>g.id)])];
   assert.ok(sourceIDs.every(x=>!JSON.stringify(restored.term).includes(x)));
-  assert.deepEqual((await to.backup(restored.term.id)).term,restored.term);
+  assert.deepEqual((await to.backup(restored.term.id)).term,persisted(restored.term));
   const added=await to.write(restored.term.id,{op:'add',desk:restored.term.desks[1].id,version:0,result:'B2'});
   assert.equal(added.standings.length,4);
   assert.deepEqual(await to.restore(body),added);

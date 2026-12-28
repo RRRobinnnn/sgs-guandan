@@ -86,7 +86,7 @@ def exclusive(directory):
 @contextmanager
 def serving(directory):
     with exclusive(directory):
-        hub = server.Hub(directory, 0)
+        hub = server.Hub(directory, 0, demo=False)
         try:
             yield hub
         finally:

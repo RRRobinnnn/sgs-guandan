@@ -16,7 +16,21 @@ async function main(){
  assert.ok(!existsSync(profile)&&!env.SGS_TRIAL_EDITOR);
  context=await chromium.launchPersistentContext(profile,{headless:false,channel:'msedge',viewport:{width:1410,height:890},timeout:32000,
     acceptDownloads:!online,serviceWorkers:'block',locale:'zh-CN',timezoneId:'Asia/Shanghai'});
- step='waiting for the application to open its local dashboard';
+ step='waiting for the application to open its shared dashboard';
+ let publicReads=0;
+ await context.route('https://sgs-guandan-league.vastolive25.chatgpt.site/api/public**',async route=>{
+   const request=route.request();
+   assert.equal(request.method(),'GET');
+   assert.equal(request.headers()['x-sgs-invite'],undefined);
+   const term={id:'a'.repeat(16),name:'新学期',demo:false},clubRoster=Array.from({length:27},(_,i)=>({
+     id:'m-'+i,role:i?'player':'teacher',name:'测试席'+i,alias:'测试席'+i,linked:true
+   }));
+   publicReads++;
+   await route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{
+     public:true,role:'viewer',rev:4,selected:term.id,clubRosterVersion:1,unifiedVersion:1,unifiedSeasonVersion:1,
+     today:'2026-12-27',lan:'',bin:[],standings:[],terms:[term],term:{...term,first:5,teams:[],desks:[],clubRoster}
+   }});
+ });
  writeFileSync('ready.txt','ready',{flag:'wx'});
  let app;
  for(let n=0;n<190&&!app;n++){
@@ -33,9 +47,29 @@ async function main(){
  const errors=[];
  app.on('pageerror',e=>errors.push(e.name));
  const act=(name,extra='')=>app.locator('button[data-action="'+name+'"]'+extra+':visible').first();
- step='read demonstration term';
+ step='shared standings without a login';
+ await app.locator('body[data-club=viewer] .u-room').waitFor();
+ assert.ok(publicReads>0&&await app.evaluate(()=>guest()&&state.public&&!T.demo&&T.clubRoster.length===27));
+ await act('un-section','[data-key=people]').click();
+ assert.equal(await app.locator('.u-member').count(),26);
+ assert.equal(await app.locator('.u-teacher').count(),1);
+ assert.equal(await act('un-draw').count(),0);
+ console.log('PASS Edge: shared roster on default launch, 26 players and one teacher, anonymous read-only.');
+ step='switch explicitly to a blank, isolated local term';
+ await act('club').click();
+ await act('clubLocal').click();
+ await app.waitForFunction(()=>T&&localActive&&!isClub());
+ assert.ok(await app.evaluate(()=>!T.demo&&T.name==='新学期'&&T.first===5&&!T.teams.length&&!T.desks.length&&!T.unified));
+ await act('nav','[data-to=home]').click();
+ await act('bulk').click();
+ const postLocal=async()=>{
+   await app.locator('dialog[open] [type=submit]').click();
+   await app.locator('dialog[open]').waitFor({state:'detached'});await app.locator('body:not(.writing)').waitFor();
+ };
+ await app.locator('textarea[name=pairs]').fill('甲队，测甲，测乙\n乙队，测丙，测丁');
+ await postLocal();await act('open').click();await postLocal();
  await app.locator('.arenaDesk .scorerReady canvas.venueCanvas').first().waitFor();
- assert.ok(await app.evaluate(()=>T.demo&&T.name==='体验学期'&&T.first===5&&active(selectedDesk()).length===0&&!isClub()));
+ assert.ok(await app.evaluate(()=>!T.demo&&T.teams.length===2&&T.first===5&&active(selectedDesk()).length===0&&!isClub()));
  console.log('Edge opened from the normal EXE launch: local 3D scoreboard loaded.');
  step='first-place and partner buttons';
  for(const [result,count] of [['A2',1],['B3',2]]){
@@ -50,7 +84,7 @@ async function main(){
  step='reload and rankings';
  await app.reload({waitUntil:'domcontentloaded'});
  await app.locator('.arenaDesk .scorerReady').waitFor();
- assert.ok(await app.evaluate(()=>T.demo&&total(selectedDesk()).join(',')==='12,10'&&active(selectedDesk()).map(g=>g.result).join(',')==='A2,B3'));
+ assert.ok(await app.evaluate(()=>!T.demo&&total(selectedDesk()).join(',')==='12,10'&&active(selectedDesk()).map(g=>g.result).join(',')==='A2,B3'));
  await act('nav','[data-to=rank]').click();
  await app.locator('.podiumArt').first().waitFor();
  if(!online&&await app.title()==='SGS 联赛积分板 · 掼蛋与德州'){
@@ -88,7 +122,7 @@ async function main(){
    await act('un-section','[data-key=people]').click();
    assert.equal(await app.locator('[data-action=un-add]').count(),0);
    step='download local JSON, preview and restore as a separate term';
-   await require('../测试/portable-archive.cjs')(app);
+   await require('../测试/portable-archive.cjs')(app,false);
    assert.equal(await app.evaluate(()=>T.unified.season.at(-1).op),'uReview');
    console.log('PASS Edge: downloaded local backup, restored as a new term, old book intact after reload.');
    await act('nav','[data-to=home]').click();

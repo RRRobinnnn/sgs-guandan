@@ -61,7 +61,7 @@ async function seat(role,code,width,old=false){
       await route.fulfill({body:bytes,status:result.status,headers:Object.fromEntries(result.headers)});
     }catch(e){if(!closing)errors.push(clean(e.message));await route.abort().catch(()=>{})}
   });
-  await p.goto(site);
+  await p.goto(site+'/#login');
   await p.locator('#joinCode').fill(code);
   await p.locator('#leagueJoin button[type=submit]').click();
   await p.locator('body[data-club="'+role+'"] #root[aria-busy=false]').waitFor();

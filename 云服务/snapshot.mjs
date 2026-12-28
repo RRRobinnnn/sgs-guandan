@@ -297,7 +297,7 @@ async function clubSnapshot(request,env){
     const proof=await sha(auth.digest+'\nsnapshot\n'+canonical(data,term.unified?-1:0));
     function replay(book){
       check(book.proof===proof,'操作编号已用于其他提交，请核对最新名单。',409);
-      return reply(view(book,auth.scope));
+      return view(book,auth.scope,env).then(value=>reply(value));
     }
     const book=await snapshot(db,auth.scope,null,null,req);
     if(book.proof)return replay(book);
@@ -309,7 +309,7 @@ async function clubSnapshot(request,env){
     // Preserve book.selected. A plain INSERT cannot update a pre-existing term, even on an ID collision.
     if(await commit(db,book,auth,req,proof,true)){
       book.rev++;
-      return reply(view(book,auth.scope));
+      return reply(await view(book,auth.scope,env));
     }
     const latest=await snapshot(db,auth.scope,null,null,req);
     check(latest.proof,'确认期间已有新记录，请重新核对并恢复。',409);

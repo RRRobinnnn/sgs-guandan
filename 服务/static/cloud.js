@@ -1,14 +1,18 @@
 'use strict';
-// Online and local books are deliberately separate. The desktop bridge is unavailable on the web.
+// Every normal launch follows the same server-selected term. Only an explicit
+// archive selection or a scoped LAN table link may read the local scorebook.
 const clubURL=servedLeague?location.origin:'https://sgs-guandan-league.vastolive25.chatgpt.site';
 const clubWeb=servedLeague;
 const cloudLabel={owner:'管理员',editor:'记分员',viewer:'观众'};
 const clubSession='sgs/online-session/1',clubPending='sgs/online-pending/1';
+const localWindow='sgs/local-window/1',guestWindow='sgs/guest-window/1';
 let cloudCode='',cloudRole='',cloudIssued='',cloudUnsent=null,clubSwitching=false,cloudPin='';
 const previousReceipt='sgs/last-receipt/1';
 let deskSigner='',receiptBusy=false;
-let cloudAttempt=0,cloudEpoch=0,hostAvailable=false;
-const isClub=()=>!!cloudCode&&!mobile;
+let cloudAttempt=0,cloudEpoch=0,hostAvailable=false,localActive=mobile;
+const isClub=()=>!!cloudRole&&!mobile;
+const guest=()=>isClub()&&!cloudCode;
+const canOpenLocal=()=>!mobile&&!clubWeb&&(native||!!token);
 const cloudAdmin=()=>isClub()&&cloudRole==='owner';
 const viewing=()=>isClub()&&cloudRole==='viewer';
 const clubBase=()=>clubWeb?location.origin:clubURL;
@@ -20,29 +24,33 @@ const safeStorage=(path,value)=>{
 ICONS.clubNet='<path d="M5 16a9 9 0 0 1 14 0M2 12a13 13 0 0 1 20 0M8 19a5 5 0 0 1 8 0"/><circle cx="12" cy="22" r=".75"/>';
 function clubButton(){
  if(mobile)return '';
- const name=isClub()?(connected?'在线 · '+cloudLabel[cloudRole]:'重新连接'):'联网联赛';
+ const name=guest()?'登录记分':isClub()?'在线 · '+cloudLabel[cloudRole]:'返回社团';
  return btn('club',icon('clubNet',17)+'<span>'+name+'</span>','clubBtn'+(isClub()?' joined':''),{},a11y(name));
 }
 function cloudHello(reason=''){
  if(mobile)return;
- const key='<form id="leagueJoin" autocomplete="off"><label for="joinCode">社团邀请码</label>'+
+ const key=(hostAvailable?btn('hostAccess',icon('shield-check',17)+'使用本机管理员身份','gold wide'):'')+
+ '<form id="leagueJoin" autocomplete="off"><label for="joinCode">社团邀请码</label>'+
  '<div class="cloudInput"><input type="password" id="joinCode" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="粘贴邀请码或邀请链接" maxlength="420" required>'+
- '<button type="submit" class="btn gold">加入联赛</button></div><small>仅在这个窗口保留登录。共用电脑请在结束后退出。</small></form>';
- const reconnect=clubWeb&&codeFormat(safeStorage(clubSession)||'');
+ '<button type="submit" class="btn gold">登录</button></div><small>登录仅在当前窗口有效。共用电脑请在结束后退出。</small></form>';
+ const reconnect=codeFormat(safeStorage(clubSession)||'');
  const caption=reconnect?
   '<p class="clubNote">'+(safeStorage(clubPending)?'还有一笔提交待核对。原身份可重试，换码登录后只保留回执编号。':'本窗口暂时无法连接，可以重试。')+'</p>'+
-   btn('clubRetry','用原身份重新连接','outline wide'):
-  '<p class="clubNote">记分员可以登记队伍、开桌和记分。观众可以实时看比分、排名和回放。</p>';
- if(clubWeb){
+   btn('clubRetry','用原身份重新连接','outline wide')+btn('clubLeave','退出并查看公开数据','outline wide'):
+  '<p class="clubNote">查看全社名单、桌次、战绩和排名无需邀请码。记分员和管理员登录后可按权限操作。</p>'+
+   (guest()?'':btn('clubPublic',reason?'重新连接社团':'浏览社团','outline wide'));
+ const local=canOpenLocal()&&!localActive&&!safeStorage(clubPending)?btn('clubLocal','本机历史与离线备用','outline wide'):'';
+ const error='<div class="joinError" role="alert">'+esc(reason)+'</div>';
+ if(!T){
   document.body.classList.add('clubGate');
   root.setAttribute('aria-busy','false');
-  root.innerHTML='<main class="clubCover" id="content"><header>'+brand()+'<a href="https://github.com/RRRobinnnn/sgs-guandan/releases/latest" target="_blank" rel="noopener noreferrer">下载桌面版</a></header>'+
-   '<div class="coverArt" aria-hidden="true"><img src="clubroom.jpg" alt=""></div><section><div class="coverKicker">策略博弈社　·　掼蛋与德州</div><h1>下午四点半，<br>牌桌见。</h1><div class="clubInvite">'+key+caption+
-   '<div class="joinError" role="alert">'+esc(reason)+'</div></div></section><footer>16:30 – 17:10　 /　 个人综合赛　 ·　 固定搭档联赛</footer></main>';
+  root.innerHTML='<main class="clubCover" id="content"><header>'+brand()+(clubWeb?clubDownloadLink():'')+'</header>'+
+   '<div class="coverArt" aria-hidden="true"><img src="clubroom.jpg" alt=""></div><section><div class="coverKicker">策略博弈社　·　掼蛋与德州</div><h1>'+(reason?'暂未连接社团':'下午四点半，<br>牌桌见。')+'</h1><div class="clubInvite">'+
+   error+caption+local+key+'</div></section><footer>16:30 – 17:10　 /　 个人综合赛　 ·　 固定搭档联赛</footer></main>';
   if(typeof startCover==='function')startCover();
  }else{
-  show('加入联网联赛','<div class="clubInvite">'+(hostAvailable?btn('hostAccess',icon('shield-check',17)+'使用本机管理员身份','gold wide'):'')+key+caption+
-   '<p class="hint">联网联赛有独立的积分册。加入不会上传本机名单和成绩。</p><div class="joinError" role="alert">'+esc(reason)+'</div></div>','clubDialog');
+  show(localActive?'返回社团':'登录记分','<div class="clubInvite">'+(localActive?caption+key:key+caption)+error+local+
+    (clubWeb?clubDownloadLink():'')+'</div>','clubDialog');
  }
  $('#leagueJoin').onsubmit=event=>{
   event.preventDefault();
@@ -51,19 +59,27 @@ function cloudHello(reason=''){
   void enterClub(value);
  };
 }
+function clubDownloadLink(){
+ return '<a class="clubGet" href="https://github.com/RRRobinnnn/sgs-guandan/releases/latest" target="_blank" rel="noopener noreferrer">下载桌面版</a>';
+}
 async function cloudCall(path,body,key=cloudCode){
- if(!key)throw clubError('请先输入社团邀请码。',401);
  if(!/^(?:read(?:\?.*)?|write|invites|receipt\?req=[a-f0-9]{16,64}|snapshot(?:\?term=[a-f0-9]{16})?|ai\/(?:status|analyze|models))$/.test(path))throw clubError('该操作只适用于本机积分册。',400);
+ if(!key){
+   if(body||!/^read(?:\?|$)/.test(path))throw clubError('请先登录记分。',403);
+   path='public'+path.slice(4);
+ }
  const url=new URL('/api/'+path,clubBase());
  if(url.origin!==clubBase())throw clubError('联赛地址不正确。',400);
  const controller=new AbortController(),cancel=setTimeout(()=>controller.abort(),path==='ai/analyze'?65000:path.startsWith('snapshot')?37000:15500);
  try{
-  const headers={'X-SGS-Invite':key};
+  const headers=key?{'X-SGS-Invite':key}:{};
   if(body)headers['Content-Type']='application/json';
   const answer=await fetch(url.href,{method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,
      credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',headers,signal:controller.signal});
   const data=await answer.json();
+  if(!key&&answer.status===404)throw clubError('暂时无法读取社团数据，请稍后重连。',404);
   if(!answer.ok)throw clubError(data.error||'联赛暂时不可用。',answer.status);
+  if(!key&&(data.role!=='viewer'||data.public!==true))throw clubError('社团数据格式不正确，请重试。',502);
   return data;
  }catch(e){
   if(e.status)throw e;
@@ -77,15 +93,21 @@ function keepReceiptOnly(){
  safeStorage(clubPending,null);safeStorage(clubSession,null);safeStorage('sgs/signer',null);
 }
 function switchInvite(incoming=new URLSearchParams(location.hash.slice(1)).get('join')){
+ params.delete('join');params.delete('login');
  history.replaceState(null,'',location.pathname);
  if(!clubWeb||incoming===cloudCode&&isClub())return;
+ if(!codeFormat(incoming||'')){
+   const note='请使用管理员提供的完整邀请码。';
+   if(!T)cloudHello(note);else explain(note);
+   return;
+ }
  if(busy||syncing||cloudUnsent||safeStorage(clubPending)){
    const note='当前窗口有待确认的操作，未切换身份。请核对完成后再打开邀请链接。';
    if(!T){cloudHello(note);const prior=safeStorage(clubSession);if(prior)void enterClub(prior,true)}
    else explain(note);
    return;
  }
- exitClub();void enterClub(incoming||'');
+ resetClubScreen();void enterClub(incoming);
 }
 async function verifyReceipt(){
  if(!isClub()||viewing()||receiptBusy)return;
@@ -109,36 +131,54 @@ function clearClub(){
  safeStorage(clubSession,null);safeStorage(clubPending,null);safeStorage('sgs/signer',null);deskSigner='';
  document.body.removeAttribute('data-club');
 }
-function exitClub(message=''){
- if(message)keepReceiptOnly();
+function resetClubScreen(){
  if(dialog.open)dialog.close();
+ if(inCinema())stopCinema(false);
  clearClub();bump++;cloudAttempt++;clubSwitching=false;
  clearTimeout(castTimer);clearTimeout(rotateTimer);clearTimeout(timer);
  T=null;state=null;byId={};who={};more={};connected=false;previousAnalysis=null;currentAnalysis=null;
- root.innerHTML='';dialog.innerHTML='';$('#notice').hidden=true;$('#notice').textContent='';
+ root.setAttribute('aria-busy','true');
+ root.innerHTML='<main class="boot" id="content" role="status">正在同步社团数据…</main>';
+ dialog.innerHTML='';$('#notice').hidden=true;$('#notice').textContent='';$('#announcer').textContent='';
  resetLeagueView();
  if(typeof releaseArena==='function')releaseArena();
- document.body.classList.remove('arenaMode','arenaFocused','arenaHome','stillScene','casting','projecting');
- if(clubWeb)cloudHello(message);
- else location.reload();
+ document.body.classList.remove('arenaMode','arenaFocused','arenaHome','stillScene','casting','projecting','clubGate');
 }
-async function enterClub(code,restore=false){
- const out=$('.joinError'),reply=text=>{if(out)out.textContent=text;else if(!T)cloudHello(text)};
- if(!codeFormat(code))return reply('请使用管理员提供的完整邀请码。');
+function exitClub(message=''){
+ if(message)keepReceiptOnly();
+ resetClubScreen();
+ safeStorage(guestWindow,'1');safeStorage(localWindow,null);
+ localActive=false;
+ if(message)return cloudHello(message);
+ void enterClub('',false,true);
+}
+function openLocalBook(){
+ if(!canOpenLocal()||mobile||busy||syncing||clubSwitching||cloudUnsent||safeStorage(clubPending))return;
+ resetClubScreen();
+ localActive=true;safeStorage(localWindow,'1');
+ if(native)void readAIConfig();
+ void refresh(true);
+}
+async function enterClub(code,restore=false,asGuest=false){
+ const out=$('.joinError'),reply=text=>{if(out?.isConnected)out.textContent=text;else if(!T)cloudHello(text);else explain(text)};
+ if(asGuest&&(code||safeStorage(clubPending)))return reply('还有一笔提交待核对，请先按原身份重连。');
+ if(!asGuest&&!codeFormat(code))return reply('请使用管理员提供的完整邀请码。');
  if(clubSwitching||busy||mobile)return;
  // A reload can fetch HTML even when the first API read fails. Only a verified
  // change of identity or revocation may discard the previous request body.
  const prior=safeStorage(clubSession),same=code===prior;
  const n=++cloudAttempt;clubSwitching=true;
- if(out)out.textContent='正在核对身份…';
+ if(out)out.textContent=asGuest?'正在同步社团数据…':'正在核对身份…';
  try{
   const data=await cloudCall('read',null,code);
-  if(n!==cloudAttempt||out&&!out.isConnected||out&&!clubWeb&&!dialog.open)return;
+  if(n!==cloudAttempt||out&&!out.isConnected||out&&dialog.contains(out)&&!dialog.open)return;
   if(!data.term||!cloudLabel[data.role])throw clubError('暂时无法读取联赛。');
   if(dialog.open)dialog.close();
   if(!same&&safeStorage(clubPending))keepReceiptOnly();
   if(!same)SGSLeague.forgetNotes();
-  cloudEpoch++;bump++;cloudCode=code;cloudRole=data.role;
+  cloudEpoch++;bump++;cloudCode=code;cloudRole=data.role;cloudPin='';localActive=false;
+  safeStorage(localWindow,null);
+  safeStorage(guestWindow,asGuest?'1':null);
   safeStorage(clubSession,code);
   deskSigner=same?safeStorage('sgs/signer')||'':'';
   if(!same)safeStorage('sgs/signer',null);
@@ -154,26 +194,38 @@ async function enterClub(code,restore=false){
   if(cloudAdmin()&&typeof loadClubAdvisor==='function')void loadClubAdvisor();
  }catch(e){
   if(n!==cloudAttempt)return;
-  if(e.status===401&&same){
-   keepReceiptOnly();
-   if(clubWeb&&!T)return cloudHello(e.message);
+  if(e.status===401&&same)keepReceiptOnly();
+  if(!T&&asGuest&&(!e.status||e.status>=500)){
+    // A temporary server failure need not fire the browser's online event.
+    setTimeout(()=>{
+      if(n===cloudAttempt&&!T&&!localActive&&!safeStorage(clubPending)&&!$('#joinCode')?.value)
+        void enterClub('',false,true);
+    },5000);
   }
-  if(!clubWeb&&!T&&restore){
-   const retry=safeStorage(clubSession)?btn('clubRetry','重新连接','gold'):'';
-   root.innerHTML='<div class="boot"><h2>联赛暂未连接</h2><p>'+esc(e.message)+'</p>'+retry+btn('clubLeave','返回本机积分册','outline')+'</div>';
-  }else reply(e.message);
+  if(!T&&(restore||!out))return cloudHello(e.message);
+  reply(e.message);
  }finally{if(n===cloudAttempt)clubSwitching=false}
 }
-function startClubOrLocal(){
+async function startClubOrLocal(){
  if(mobile)return void refresh(true);
- if(native)void api('native/club-available',{}).then(r=>{hostAvailable=!!r.available}).catch(()=>{});
- const incoming=clubWeb?params.get('join'):'';
- if(incoming!==null&&clubWeb){params.delete('join');return switchInvite(incoming)}
+ if(native){
+   try{hostAvailable=!!(await api('native/club-available',{})).available}catch{}
+ }
+ if(clubWeb&&params.has('join'))return switchInvite(params.get('join'));
  const prior=safeStorage(clubSession);
  if(prior&&codeFormat(prior))return void enterClub(prior,true);
- if(clubWeb)return cloudHello();
- if(native)void readAIConfig();
- void refresh(true);
+ if(safeStorage(clubPending))return cloudHello('还有一笔提交待核对，请用原身份登录。');
+ if(canOpenLocal()&&safeStorage(localWindow)==='1')return openLocalBook();
+ if(clubWeb&&params.has('login')){
+   params.delete('login');history.replaceState(null,'',location.pathname);return cloudHello();
+ }
+ if(hostAvailable&&!safeStorage(guestWindow)){
+   try{
+     const identity=await api('native/club-identity',{});
+     if(codeFormat(identity.code))return void enterClub(identity.code,true);
+   }catch{hostAvailable=false}
+ }
+ void enterClub('',true,true);
 }
 async function onlineRequest(path,body){
  const epoch=cloudEpoch;
@@ -223,16 +275,17 @@ function clubInvitation(status){
   return '<div class="clubPermission"><div><strong>'+cloudLabel[key]+'</strong><p>'+(key==='viewer'?'看战绩、排名和回放':'登记队伍、开桌及提交赛果')+'</p><small>'+(active?'已启用 · 换码后旧码失效':'尚未启用')+'</small></div><div>'+
     (active?btn('manageCode','撤销','textBtn',{role:key,op:'revoke'}):'')+btn('manageCode',active?'换码':'生成邀请码','outline',{role:key,op:active?'rotate':'issue'})+'</div></div>';
  }).join('');
- return groups+'<p class="hint">持码人可以查看联赛名单和记录，请用昵称，只把码交给社员。邀请码只在生成时显示。</p>';
+ return groups+'<p class="hint">多位记分员可同时使用同一组记分员码，各自署名、分桌、记分和交叉复核。只私下发给记分员，换码会让所有旧码失效。公开看赛请用「分享赛况」。</p>';
 }
 async function clubPanel(){
- if(!isClub())return cloudHello();
+ if(!isClub()||guest())return cloudHello();
  const owner=cloudAdmin();
- show('联网联赛','<div class="clubConnected"><div><strong>'+esc(T.name)+'</strong><span>'+cloudLabel[cloudRole]+'</span></div>'+
-  '<p>'+(connected?'已连接':'等待重连')+'　·　'+T.teams.length+' 支队伍　·　'+checkTotals(T.desks).n+' 局</p></div>'+
+ show('社团与权限','<div class="clubConnected"><div><strong>'+esc(T.name)+'</strong><span>'+cloudLabel[cloudRole]+'</span></div>'+
+  '<p>'+(connected?'已同步':'等待重连')+'　·　'+(T.clubRoster?T.clubRoster.length+' 名成员　·　':'')+(T.unified?.matches.length||0)+' 桌综合赛　·　固定搭档 '+checkTotals(T.desks).n+' 局</p></div>'+
   (!viewing()?'<form id="clubSigner"><label for="signerName">本窗口记分署名（可选）</label><div class="cloudInput"><input id="signerName" value="'+esc(deskSigner)+'" maxlength="12" autocomplete="off" placeholder="例如，一桌小林"><button type="submit" class="btn outline">保存署名</button></div><small>以后每局附带署名，同学可见。请用昵称，换人时可改。</small></form>':'')+
   (owner?'<div id="inviteRoles">正在读取邀请码状态…</div>'+btn('clubFiles',icon('shield-check',17)+'在线学期备份与恢复','outline wide'):'<p class="hint">你正在查看共享积分册。请不要把邀请码发到公开场合。</p>')+
-  '<div class="formBtns">'+btn('clubLeave',clubWeb?'退出登录':'返回本机积分册','outline')+btn('cancel','完成','gold')+'</div>','clubDialog');
+  (canOpenLocal()?btn('clubLocal','本机历史与离线备用','outline wide'):clubDownloadLink())+
+  '<div class="formBtns">'+btn('clubLeave','退出登录','outline')+btn('cancel','完成','gold')+'</div>','clubDialog');
  const f=$('#clubSigner');
  if(f)f.onsubmit=e=>{e.preventDefault();deskSigner=$('#signerName').value.trim().replace(/\s+/g,' ');safeStorage('sgs/signer',deskSigner);dialog.close();toast(deskSigner?'已保存本窗口署名。':'已取消署名。')};
  const r=$('#inviteRoles');if(r)try{const s=await cloudCall('invites');if(r.isConnected)r.innerHTML=clubInvitation(s)}catch(e){if(r.isConnected)r.textContent=e.message}
@@ -246,13 +299,32 @@ async function issueClubCode(op,role){
   if(!r.code)return void clubPanel();
   cloudIssued=r.code;
   const url=clubURL+'/#join='+r.code;
-  show(cloudLabel[role]+'邀请码','<div class="cloudInviteQr">'+qrSVG(url).replace('本桌手机记分二维码','联网联赛邀请二维码')+
+  show(cloudLabel[role]+'邀请码','<div class="cloudInviteQr">'+qrSVG(url).replace('本桌手机记分二维码','社团邀请二维码')+
    '<p>扫描加入 · '+cloudLabel[role]+'</p><code>'+esc(r.code)+'</code></div><p class="hint">关闭后不能再查看原码。请保存到安全位置，勿投到公开大屏。</p>'+
    btn('clubWindow',icon('arrow-up-right',17)+'在本机打开'+cloudLabel[role]+'窗口','gold wide')+
    '<div class="formBtns">'+btn('club','完成','outline')+btn('clubCopy','复制邀请码','outline')+btn('clubCopy','复制邀请链接','gold',{link:1})+'</div>','clubDialog');
  }catch(e){explain(e.message)}finally{busy=false}
 }
 async function clubAction(action,d){
+ if(action==='clubShare'&&isClub()){
+   const url=clubBase()+'/';
+   return show('分享赛况','<div class="cloudInviteQr">'+qrSVG(url).replace('本桌手机记分二维码','社团公开赛况二维码')+
+     '<p>扫码查看社员、比分和排名</p><code>'+esc(url)+'</code></div>'+
+     '<p class="hint">任何人都可以查看。链接仅含公开网址，不含登录身份或邀请码。</p>'+
+     '<div class="formBtns">'+btn('cancel','关闭','outline')+btn('clubShareCopy','复制链接','gold')+'</div>','clubDialog');
+ }
+ if(action==='clubShareCopy'&&isClub()){
+   try{await copyToBoard(clubBase()+'/');toast('已复制公开网址。')}catch{explain('请长按网址复制。')}
+   return;
+ }
+ if(action==='clubPublic'){
+   if(cloudUnsent||safeStorage(clubPending)||SGSLeague.hasReceipt())return explain('请先核对未确认的提交，再查看公开赛况。');
+   return enterClub('',false,true);
+ }
+ if(action==='clubLocal'){
+   if(cloudUnsent||safeStorage(clubPending)||SGSLeague.hasReceipt())return explain('请先核对未确认的提交，再打开本机历史。');
+   return openLocalBook();
+ }
  if(action==='clubReceipt')return verifyReceipt();
  if(action==='clubFiles')return showClubFiles();
  if(action==='clubDownload')return clubDownload();
@@ -261,13 +333,13 @@ async function clubAction(action,d){
  if(action==='club'){cloudIssued='';return clubPanel()}
  if(action==='hostAccess'&&native&&!mobile){
    const el=$('.joinError');
-   try{const x=await api('native/club-identity',{});if(el?.isConnected&&dialog.open)await enterClub(x.code)}
+   try{const x=await api('native/club-identity',{});if(el?.isConnected&&(!T||dialog.open))await enterClub(x.code)}
    catch(e){if(el)el.textContent=e.message}
    return;
  }
  if(action==='clubRetry')return enterClub(safeStorage(clubSession)||'',true);
  if(action==='clubLeave'){
-   if(cloudUnsent)return explain('先核对未确认的提交，再离开联网联赛。');
+   if(cloudUnsent)return explain('请先核对未确认的提交，再退出登录。');
    if(safeStorage(clubPending))return confirmBox('仍有一笔提交待确认','可以取消并重连，按原编号重试。离开将清除待交内容，仅保留原编号供再次登录时核对。','clubLeavePending','保留编号并离开',{},true);
    return exitClub();
  }

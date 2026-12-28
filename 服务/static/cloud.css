@@ -1,4 +1,9 @@
-/* Shared league. The first view is public. All competition data requires an invitation. */
+/* Visitors have read access. Only the explicit local archive is device-specific. */
+.clubGet{display:inline-block;margin-top:12px;color:inherit;font-size:14px;text-underline-offset:4px}
+.clubInvite .btn.wide,.clubDialog .btn.wide{margin-block:8px}
+.clubCover .clubInvite form{margin-top:14px}
+.localModeNote{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:8px 14px;margin-bottom:12px;font-size:14px;color:#663b11;background:#fff2cc;border-radius:12px}
+.localModeNote .btn.outline{margin-left:auto;color:#382917!important;background:#fffaf0!important;min-height:32px;border:1px solid #b4986e!important}
 body[data-club] [hidden],.clubGate [hidden]{display:none!important}
 .clubBtn{display:flex;gap:8px;align-items:center;min-height:37px;padding:7px 12px;border:1px solid #72c8ff47;color:#aedaf7;background:#2775a520;border-radius:10px;font-size:13px;white-space:nowrap}
 .rail .clubBtn{min-height:40px;justify-content:flex-start;margin:6px 0;width:100%}
