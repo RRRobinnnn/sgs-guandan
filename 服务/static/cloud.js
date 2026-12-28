@@ -37,8 +37,8 @@ function cloudHello(reason=''){
   document.body.classList.add('clubGate');
   root.setAttribute('aria-busy','false');
   root.innerHTML='<main class="clubCover" id="content"><header>'+brand()+'<a href="https://github.com/RRRobinnnn/sgs-guandan/releases/latest" target="_blank" rel="noopener noreferrer">下载桌面版</a></header>'+
-   '<div class="coverArt" aria-hidden="true"><img src="clubroom.jpg" alt=""></div><section><div class="coverKicker">策略博弈社　·　掼蛋双人联赛</div><h1>下午四点半，<br>牌桌见。</h1><div class="clubInvite">'+key+caption+
-   '<div class="joinError" role="alert">'+esc(reason)+'</div></div></section><footer>16:30 – 17:10　 /　 两人一队　 ·　 学期联赛</footer></main>';
+   '<div class="coverArt" aria-hidden="true"><img src="clubroom.jpg" alt=""></div><section><div class="coverKicker">策略博弈社　·　掼蛋与德州</div><h1>下午四点半，<br>牌桌见。</h1><div class="clubInvite">'+key+caption+
+   '<div class="joinError" role="alert">'+esc(reason)+'</div></div></section><footer>16:30 – 17:10　 /　 个人综合赛　 ·　 固定搭档联赛</footer></main>';
   if(typeof startCover==='function')startCover();
  }else{
   show('加入联网联赛','<div class="clubInvite">'+(hostAvailable?btn('hostAccess',icon('shield-check',17)+'使用本机管理员身份','gold wide'):'')+key+caption+
@@ -368,7 +368,10 @@ let copySession=null;
 function backupCounts(term){
  if(!Array.isArray(term?.desks)||!Array.isArray(term.teams)||typeof term.name!=='string'||![4,5,6].includes(term.first))throw Error();
  const n=term.desks.reduce((sum,m)=>sum+m.games.filter(g=>g&&!g.void).length,0);
- return (term.members?.length?term.members.length+' 名成员 · ':'')+term.teams.length+' 队 · '+term.desks.length+' 桌 · '+n+' 局 · '+n*(term.first+6)+' 分';
+ const u=term.unified;
+ if(u&&(!Array.isArray(u.players)||!Array.isArray(u.matches)))throw Error();
+ return (term.members?.length?term.members.length+' 名成员 · ':'')+term.teams.length+' 队 · '+term.desks.length+' 桌 · '+n+' 局 · '+n*(term.first+6)+' 分'+
+   (u?' · 综合赛 '+u.players.length+' 人 '+u.matches.length+' 场':'');
 }
 function showClubFiles(){
  if(!cloudAdmin())return;
@@ -377,7 +380,7 @@ function showClubFiles(){
  show('在线学期备份与恢复',
    '<div class="clubArchive"><strong>'+esc(T.name)+'</strong><span>'+backupCounts(T)+'</span>'+
    btn('clubDownload',icon('download',17)+'导出当前学期 JSON','gold wide')+
-   '<small>含搭档姓名、逐局记录及赛程。文件未加密，请妥善保管。邀请码、密钥和回收站不会导出。</small>'+
+   '<small>含搭档姓名、逐局记录、赛程与已有的综合赛名单和操作记录。文件未加密，请妥善保管。邀请码、密钥和回收站不会导出。</small>'+
    '<hr><strong>从文件恢复为新学期</strong><span>原学期和社团当前学期均保持不变。恢复后的名单和战绩对持码社员可见。</span>'+
    '<label class="archiveChoose">选择在线学期备份<input id="sharedArchive" type="file" accept=".json,application/json"></label>'+
    '<div class="copyPreview" hidden><span id="copyCounts"></span><label>新学期名称<input id="sharedCopy" maxlength="32" autocomplete="off" required></label>'+

@@ -29,7 +29,7 @@ INFO = dict(
     CFBundleExecutable='SGS', CFBundleIconFile='SGS.icns',
     NSPrincipalClass='NSApplication', NSHighResolutionCapable=True,
     LSMultipleInstancesProhibited=True, LSMinimumSystemVersion='13.0',
-    NSLocalNetworkUsageDescription='允许同一网络内各桌的手机向这台 Mac 提交掼蛋成绩。',
+    NSLocalNetworkUsageDescription='允许同一网络内各桌的手机向这台 Mac 提交掼蛋或德州成绩。',
 )
 
 
@@ -39,7 +39,7 @@ def copy_score(source, target):
         if not path.is_file() or path.is_symlink():
             raise RuntimeError(f'缺少运行资源或该路径为符号链接：{path.name}')
         shutil.copyfile(path, dest)
-    for name in ('local.py', 'server.py', 'archives.py', 'league.py', 'workbook.py'):
+    for name in ('local.py', 'server.py', 'archives.py', 'league.py', 'workbook.py', 'unified.py'):
         copy(source / name, target / name)
     static = source / 'static'
     if static.is_symlink():

@@ -115,7 +115,7 @@ def app_files():
         if name.endswith(".py"):
             compile(data, name, "exec")
         yield name, data
-    for name in ("league.py", "server.py", "workbook.py"):
+    for name in ("league.py", "server.py", "workbook.py", "unified.py"):
         text = application_bytes(SERVICE / name).decode("utf-8").replace("\r\n", "\n")
         if name == "server.py":
             public = public_static(text)

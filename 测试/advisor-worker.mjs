@@ -147,6 +147,46 @@ test('eight real UI analysis tasks, all rule values, both providers, day scope a
   assert.equal(s.usage().day_count,52);
 });
 
+test('unified diagnostics send only approved numeric aggregates to either adapter',async t=>{
+  const s=session(t);
+  const base={official:true,status:'confirmed',penalties:[],signer:'PRIVATE_MARKER',day:'2027-04-01',
+    players:Array.from({length:8},(_,i)=>'private-id-'+i)};
+  const gd={...base,game:'gd',players:base.players.slice(0,4),rounds:['A2','A2','A2','A2']};
+  const texas=[4,5,6,7,8].map(n=>{
+    const upper=Array(n).fill(400),lower=Array(n).fill(400);
+    if(n!==4){upper[0]+=160;upper[1]-=160}
+    return {...base,game:'tx',players:base.players.slice(0,n),rounds:[
+      {chips:upper,hands:10,wait:11,missed:0},{chips:lower,hands:10,wait:10,missed:1}]};
+  });
+  const matches=[gd,...texas,{...gd,penalties:[gd.players[0]]},{...gd,status:'hold'},{...gd,official:false}];
+  const analysis=runInNewContext(read('服务/static/unified-score.js')+'\nSGSScore.diagnostics({matches}).payload',{matches});
+  const groups=structuredClone(analysis.groups);
+  assert.equal(analysis.repeat,1);
+  assert.deepEqual(groups.slice(0,2),[[0,1,5000,0,0],[4,1,0,1,1]]);
+  const changes=[[0,[0,1,5001,0,0]],[0,[0,1,0,1,0]],[0,[0,1,0,0,1]],[1,[4,1,0,0,0,1]],[1,[4,1]],
+    [1,[4,1000,0,0,0]],[1,[4,1,0,2,1]],[1,[4,1,0,0,2]],[1,[4,1,1981,1,1]],[1,[4,true,0,0,0]],
+    [1,[4,1,0.5,0,0]],[1,[4,1,'private',0,0]],[1,[5,1,0,0,0]],[2,[5,0,1,0,0]]];
+  for(const bad of [{name:'PRIVATE_MARKER'},{question:'PRIVATE_MARKER'},{history:[]},{repeat:0},{repeat:2},
+    {repeat:true},{groups:groups.slice(1)},{groups:groups.map(([n])=>[n,0,0,0,0]),repeat:0},
+    ...changes.map(([i,row])=>({groups:groups.with(i,row)}))]){
+    await s.analyze({...analysis,...bad},'openai',400);
+  }
+  assert.equal(s.usage(),undefined);
+  assert.equal(s.calls.length,0);
+  for(const provider of ['openai','deepseek']){
+    await s.analyze(analysis,provider);
+    const wire=JSON.parse(s.calls.at(-1).options.body);
+    const prompt=wire.input||wire.messages[0].content;
+    assert.match(prompt,/不能修改积分/);
+    assert.match(prompt,/综合赛/);
+    for(const row of groups)assert.ok(prompt.includes(row.join(',')));
+    assert.doesNotMatch(prompt,/private-id|PRIVATE_MARKER|2027-04-01|用户提问|队号|chips/);
+  }
+  await s.analyze({...analysis,groups:groups.with(0,[0,0,0,0,0]),repeat:0});
+  assert.equal(s.usage().day_count,3);
+  assert.equal(s.sql.prepare('SELECT count(*) AS n FROM sgs_club').get().n,0);
+});
+
 test('site secret is owner-bound, works without a local API key and fails closed on rekey or damaged input',async t=>{
   const s=session(t),owner='SGS-OWNER-'+randomBytes(32).toString('hex');
   delete s.env.OPENAI_API_KEY;

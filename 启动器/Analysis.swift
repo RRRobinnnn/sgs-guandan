@@ -27,7 +27,37 @@ enum LeagueAnalysis {
         return s
     }
 
+    private static func unifiedPrompt(_ body: [String: Any]) throws -> String {
+        let sizes = [0,4,5,6,7,8]
+        guard Set(body.keys) == ["kind","groups","repeat"],
+              let groups = body["groups"] as? [[Any]], groups.count == sizes.count else { throw Invalid.payload }
+        var total = 0, gd = 0, lines = [String]()
+        for (i, row) in groups.enumerated() {
+            let n = sizes[i]
+            guard row.count == 5, try number(row[0]) == n else { throw Invalid.payload }
+            let count = try number(row[1], 0, 1000)
+            // As in advisor.mjs, sum of squared net chips <= 2PM and D >= sqrt(PM).
+            let maxSD = n == 0 ? 50.0 : Double(12 + 4*n) * sqrt(2.0 / Double(n))
+            let spread = try number(row[2], 0, count == 0 ? 0 : Int((100 * maxSD).rounded()))
+            let missed = try number(row[3], 0, n == 0 ? 0 : count)
+            let wait = try number(row[4], 0, n == 0 ? 0 : count)
+            total += count
+            if n == 0 { gd = count }
+            lines.append([n,count,spread,missed,wait].map(String.init).joined(separator:","))
+        }
+        guard (1...1000).contains(total) else { throw Invalid.payload }
+        let repeats = try number(body["repeat"], gd == 0 ? 0 : 1, gd)
+        return [
+            "你是社团综合赛的中文数据助理。只分析以下汇总，不能修改积分、权重或裁决。用简短中文给出数字依据和一项下次活动可执行的核查建议，不使用 HTML。",
+            "只含已复核且无纪律分的正式桌。逐组比较表现分的波动，中心为 50 分。标准差读数除以 100。掼蛋理论参考值约 17.08 分。0 桌表示没有样本。两项目各 30 桌仅是初查起点，人数分组仍可能样本不足。不可据此认定违规、推测个人或断言公平。",
+            "人数（0 为掼蛋，其余为德州）,桌数,标准差×100,有人全程在场却没轮到大盲的桌数,单段连续等待超过 10 分钟的桌数。后两列只适用于德州。",
+            lines.joined(separator:"\n"),
+            "掼蛋同一搭档最多共同参赛 \(repeats) 场。"
+        ].joined(separator:"\n")
+    }
+
     static func prompt(_ body: [String: Any]) throws -> String {
+        if body["kind"] as? String == "unified" { return try unifiedPrompt(body) }
         guard Set(body.keys) == ["kind","scope","first","size","games","totals","meetings","chronology","swings","pairs","bye","focus","question","history"],
               let kind = body["kind"] as? String, let task = tasks[kind],
               let scope = body["scope"] as? String, ["term","day"].contains(scope),

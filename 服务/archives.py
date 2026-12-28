@@ -1,19 +1,27 @@
 """Mac-only snapshots. Imported terms always have fresh identities and never replace a term."""
 import base64
+from copy import deepcopy
 from datetime import date, datetime
 from itertools import combinations
 import json
 import re
 
 from league import Problem, check, key, label, score, team, uid, verify_teams
+import unified
 
 FORMAT = "SGS-guandan-term-1"
+UNIFIED_FORMAT = "SGS-unified-term-2"
 LIMIT = 24 * 1024 * 1024
 INVALID = "文件内容有误，请使用由 SGS 生成的完整学期备份。"
 
 
+def term_format(term):
+    # Earlier clients would silently drop personal matches on v1 imports.
+    return UNIFIED_FORMAT if "unified" in term else FORMAT
+
+
 def export_term(term):
-    content = json.dumps(dict(format=FORMAT, term=term), ensure_ascii=False,
+    content = json.dumps(dict(format=term_format(term), term=term), ensure_ascii=False,
                          separators=(",", ":"), allow_nan=False).encode("utf-8")
     check(len(content) <= LIMIT, "学期文件过大，请从应用菜单显示数据文件夹并备份。")
     return dict(base64=base64.b64encode(content).decode("ascii"))
@@ -81,6 +89,9 @@ def duplicate(raw):
             desk["games"].append(dict(id=uid(),result=g["result"],time=when,source=source,
                                       void=g["void"],changed=g["changed"]))
         copy["desks"].append(desk)
+    if "unified" in raw:
+        unified.validate(raw["unified"])
+        copy["unified"] = deepcopy(raw["unified"])
     return copy
 
 
@@ -103,16 +114,20 @@ def preview(book, body):
             content = body["file"]
             check(isinstance(content,str) and len(content.encode())<=LIMIT, INVALID)
             obj = json.loads(content)
-            check(obj["format"]==FORMAT, INVALID)
             term = obj["term"]
+            check(obj["format"] == term_format(term), INVALID)
         candidate = duplicate(term)
         check(candidate["id"] not in [t["id"] for t in book.data["terms"]], INVALID)
     except (KeyError, ValueError, TypeError, AttributeError, UnicodeError, OverflowError, RecursionError):
         raise Problem(INVALID)
     book.candidate = candidate
+    extra = {}
+    if "unified" in candidate:
+        u = candidate["unified"]
+        extra = dict(players=len(u["players"]), matches=len(u["matches"]))
     return dict(id=candidate["id"], name=candidate["name"], demo=candidate["demo"],
                 teams=len(candidate["teams"]), desks=len(candidate["desks"]), first=candidate["first"],
-                games=sum(not g["void"] for m in candidate["desks"] for g in m["games"]))
+                games=sum(not g["void"] for m in candidate["desks"] for g in m["games"]), **extra)
 
 
 def recover(book, body):

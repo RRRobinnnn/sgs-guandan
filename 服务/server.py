@@ -26,6 +26,7 @@ FILES = {"index.html", "style.css", "room.css", "app.js", "manage.css", "manage.
          "rehearse.css", "connections.js", "connections.css", "broadcast.js", "broadcast.css"}
 FILES.update({"cloud.js","cloud-export.js","cloud.css","live.js","frames.js","tabletop.js","stadium.css","afternoon.jpg","clubroom.jpg","medals.jpg","cutaway.mp4"})
 FILES.update({"dolly.js","dolly-0.webp","dolly-1.webp","dolly-2.webp","dolly-3.webp","dolly-4.webp","dolly-5.webp"})
+FILES.update({"unified.js", "unified-score.js", "unified.css"})
 FILES.update(f"score-{i:02}.webp" for i in range(33))
 NETWORKS = tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16"))
 

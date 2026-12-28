@@ -8,9 +8,10 @@ const todayDesks=()=>T.desks.filter(m=>m.day===day).sort((a,b)=>Number(a.closed)
 const strength=n=>Math.round(n*1000)/10+'%';
 const nonRetired=()=>T.teams.filter(t=>!t.retired);
 const resultsFor=m=>m.games.map((g,i)=>({m,g,i:i+1})).reverse();
-const headTitles={home:'牌桌现场',fixtures:'联赛赛程',rank:'积分榜',history:'对局记录',teams:'固定搭档',review:'联赛复盘'};
+const headTitles={unified:'综合赛',home:'牌桌现场',fixtures:'联赛赛程',rank:'积分榜',history:'对局记录',teams:'固定搭档',review:'联赛复盘'};
 const pages=[['home','layout-dashboard'],['fixtures','calendar-days'],['rank','trophy'],['history','history'],['teams','users-round'],['review','chart-line']];
 function resetLeagueView(){
+  SGSLeague.reset();
   rosterQuery='';rosterMode='all';rosterDraft=null;clearAdvisor();
   projecting=false;clearTimeout(rotateTimer);showOffset=0;trendTeams=['',''];trendDay='';
   selected='';roundAt=-1;activePlan='';rollBefore={};podiumBefore={};reportResult=null;reportScope='term';dealt=false;
@@ -26,12 +27,12 @@ function leagueStatus(){
   return '<span class="saved '+(connected?'':'lost')+'"><i></i>'+(connected?(state.lan?'手机接入已开':native?'保存与备份':'本机自动保存'):'未连接')+'</span>';
 }
 function brand(){
-  return '<div class="brand"><img src="logo.svg" alt="SGS" class="logo"><span></span><strong>掼蛋联赛</strong></div>';
+  return '<div class="brand"><img src="logo.svg" alt="SGS" class="logo"><span></span><strong>策略博弈社</strong></div>';
 }
 function sidebar(){
   return '<aside class="rail"><div class="railTop">'+brand()+
     btn('term','<span><small>'+(T.demo?'试记 · 虚构队伍':'当前赛季')+'</small><b>'+esc(T.name)+'</b></span>'+icon('chevron-down',16),'seasonButton',{},a11y('切换或新建学期'))+'</div>'+
-    '<nav aria-label="主导航">'+pages.map(([to,symbol],i)=>btn('nav',icon(symbol,19)+'<span>'+headTitles[to]+'</span>'+
+    '<nav aria-label="主导航">'+SGSLeague.nav()+pages.map(([to,symbol],i)=>btn('nav',icon(symbol,19)+'<span>'+headTitles[to]+'</span>'+
       (to==='home'&&todayDesks().some(m=>!m.closed)?'<em>'+todayDesks().filter(m=>!m.closed).length+'</em>':''),
       'sideNav'+(to===tab?' current':''),{to},(to===tab?'aria-current="page" ':'')+(i<6?'title="'+headTitles[to]+'  ⌘'+(i+1)+'"':''))).join('')+'</nav>'+
     '<div class="railFoot">'+(tab!=='home'?btn('scene',icon('cube',18)+'3D 赛场','railLink',{},a11y('切换到 3D 赛场')):'')+(T.demo?btn('newTerm',icon('plus',17)+'新建空白学期','railLink fresh'):'')+
@@ -41,6 +42,7 @@ function sidebar(){
      '<div class="saveHint">'+(cloudAdmin()?btn('clubFiles',icon('shield-check',16)+'学期备份与恢复','archiveLink'):native&&!isClub()?btn('archive',leagueStatus()+icon('shield-check',16),'archiveLink',{},a11y('本机数据与备份')):leagueStatus())+'</div></div></aside>';
 }
 function startBar(){
+  if(tab==='unified')return '';
   if(arena&&tab==='home')return '';
   const tools={
     home:themeButton()+btn('open',icon('plus',18)+'开新桌','gold',{},'title="开新桌  ⌘N"'),
@@ -407,13 +409,14 @@ function render(){
   const offsets=scrollers.map(q=>$(q,root)?.scrollLeft||0);
   prepareScene();
   const stage=mobile?'phone':projecting?'screen':tab+':'+(tab==='home'?selectedDesk()?.id||'':'');
-  const page={home:dashboard,fixtures,rank:ranking,history:historyPage,teams:teamsPage,review};
-  const html=mobile?phonePage():projecting?bigScreen():'<div class="appFrame">'+(arena?arenaNavigation():sidebar())+
+  const page={home:dashboard,fixtures,rank:ranking,history:historyPage,teams:teamsPage,review,unified:SGSLeague.page};
+  const html=mobile?(T.unified?SGSLeague.phone():phonePage()):projecting?bigScreen():'<div class="appFrame">'+(arena?arenaNavigation():sidebar())+
     '<main class="page" id="content" tabindex="-1">'+startBar()+networkBar()+(state.warning?'<div role="alert" class="alert recovery">'+icon('circle-alert',18)+esc(state.warning)+'</div>':'')+
     '<div class="bodyPage '+(lastTab!==tab?'arriving':'')+'">'+page[tab]()+'</div></main></div>';
   root.setAttribute('aria-busy','false');
   const art=$('.fanArt img',root);
   root.innerHTML=html;
+  SGSLeague.mounted();
   clubPermissions();mountImmersive();mountScene();mountHall();mountBroadcast();
   if(dialog.open&&trial&&$('#trialLive',dialog)?.dataset.rev!==String(state.rev))paintTrial();
   if(tab==='teams'&&!mobile&&!projecting)filterRoster();
@@ -437,10 +440,10 @@ function render(){
 }
 if(native)window.sgsScorebookReady=()=>Boolean(T&&state&&root.querySelector('.appFrame #content .bodyPage'));
 if(native)window.sgsUpdateStatus=()=>{
-  if(cloudUnsent||safeStorage(clubPending)||safeStorage(previousReceipt)||mobilePending.length)return 'pending';
+  if(cloudUnsent||safeStorage(clubPending)||safeStorage(previousReceipt)||mobilePending.length||SGSLeague.hasReceipt())return 'pending';
   if(busy||syncing||aiBusy||clubSwitching||receiptBusy)return 'busy';
   if(dialog.open||document.querySelector('[data-action="backPick"]'))return 'editing';
-  if(projecting||inCinema())return 'presenting';
+  if(projecting||inCinema()||document.body.classList.contains('u-full'))return 'presenting';
   if(!T||!state)return document.querySelector('.boot [data-action="retry"],.boot [data-action="clubRetry"]')?'offline':'loading';
   if(state.lan)return 'sharing';
   return 'ready';
@@ -448,16 +451,17 @@ if(native)window.sgsUpdateStatus=()=>{
 window.sgsCommand=command=>{
   if(!T||mobile||dialog.open||busy)return;
   if(inCinema()||isClub()&&clubBlocked(command,{}))return;
+  if(command==='project'&&!projecting&&tab==='unified')return SGSLeague.action({action:'un-screen'});
   if(command==='project'&&!projecting)return void leagueAction('project',{});
   if(command==='help')return clubGuide();
   if(command==='scene'&&!projecting)return sceneAction('scene',{});
   if(projecting)leaveScreen();
   if(Object.hasOwn(headTitles,command))go(command);
-  else if(command==='open')openTable();
+  else if(command==='open')tab==='unified'?SGSLeague.action({action:'un-choose'}):openTable();
   else if(command==='export')void exportXlsx();
   else if(command==='backup')void archiveDialog();
   else if(command==='apiSettings')void apiSettings();
-  else if(command==='rules')rules();
+  else if(command==='rules')tab==='unified'?SGSLeague.action({action:'un-rules'}):rules();
   else if(command==='undo'&&canUndo())$('[data-action=undoHand]')?.click();
 };
 document.addEventListener('keydown',e=>{
@@ -530,8 +534,9 @@ async function previewArchive(body){
     while(state.terms.some(t=>t.name===name))name=base+' '+num++;
     show('确认恢复为新学期',form('recover','<p class="helpText">原学期「'+esc(data.name)+'」'+(data.demo?'为体验数据，恢复后仍属于体验学期。':'的成绩将保留在一个新学期中。')+'</p>'+
       '<div class="batchPreview">'+data.teams+' 队 · '+data.desks+' 桌 · '+data.games+' 局 · 头游 '+data.first+' 分</div>'+
+      (data.players!=null?'<div class="batchPreview">综合赛 · '+data.players+' 人 · '+data.matches+' 场 · 保留原状态</div>':'')+
       field('name','副本名称',name,'','required maxlength="32"')+
-      '<p class="hint">所有牌桌恢复为已收桌。需要继续记分时可以重开，并请手机重新扫码。现有成绩和牌桌不会改变。</p>',
+      '<p class="hint">固定搭档牌桌恢复为已收桌。需要继续记分时可以重开，并请手机重新扫码。现有成绩和牌桌不会改变。</p>',
       '恢复副本',{id:data.id}));
   }catch(e){if(owner.isConnected&&dialog.open)explain(e.message);}
 }

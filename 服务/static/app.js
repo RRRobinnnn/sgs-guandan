@@ -52,7 +52,7 @@ window.addEventListener('hashchange',()=>{
     return;
   }
   if(!/^#(table|admin)=/.test(location.hash))return;
-  if(mobilePending.length || busy || syncing){
+  if(mobilePending.length || SGSLeague.hasReceipt() || busy || syncing){
     history.replaceState(null,'',location.pathname);
     show('暂未换桌','<p class="confirmText">当前页还有未确认的操作。请保留待交结果，核对完成后重新扫码。</p>'+btn('cancel','留在当前桌','dark wide'));
     return;
@@ -60,7 +60,7 @@ window.addEventListener('hashchange',()=>{
   location.reload();
 });
 window.addEventListener('beforeunload',event=>{
-  if(mobilePending.length||isClub()&&(busy||cloudUnsent)&&!safeStorage(clubPending)){event.preventDefault();event.returnValue=true;}
+  if(mobilePending.length||SGSLeague.hasReceipt()||isClub()&&(busy||cloudUnsent)&&!safeStorage(clubPending)){event.preventDefault();event.returnValue=true;}
 });
 const points = (r,f=T.first)=>{
   const mate=5-Number(r[1]), pair=[f+mate,6-mate];
@@ -165,24 +165,25 @@ function accept(data){
     toast('社团已切换到「'+data.term.name+'」'+(wasOpen?'，旧学期表单已关闭，请重新核对。':'。'));
   }
   state=data;T=data.term;byId=Object.fromEntries(T.teams.map(t=>[t.id,t]));
+  SGSLeague.syncClock(data.serverTime);
   if(changed){
     resetLeagueView();
     const recent=T.desks.map(m=>m.day).sort().at(-1);
-    day=mobile?T.desks[0].day:(T.demo && !T.desks.some(m=>m.day===data.today) && recent ? recent : data.today);
+    day=mobile?(T.unified?.matches[0]||T.desks[0]).day:(T.demo && !T.desks.some(m=>m.day===data.today) && recent ? recent : data.today);
     who={};more={};historyFilter={day:'',a:'',b:'',show:'valid',take:60};
-    tab='home';scope='term';order='points';sideScope='term';
+    tab=T.unified?'unified':'home';scope='term';order='points';sideScope='term';
   }
   for(const [id,choice] of Object.entries(who)){
     if((mobile&&mobilePending.length&&!conflict?projected().version:getDesk(id)?.version)!==choice.v) delete who[id];
   }
-  if(mobile)document.title=T.desks[0].number+' 号桌记分 · SGS';
+  if(mobile)document.title=(T.unified?.matches[0]||T.desks[0]).number+' 号桌记分 · SGS';
 }
 function pendingList(){
   return mobilePending.map((p,i)=>(i===0||p.targetDay!==mobilePending[i-1].targetDay?(p.targetDay||'日期待核对')+'　':'')+'第 '+(i+1)+' 笔 '+p.result).join('，');
 }
 function niceFail(text){
   const saved=mobilePending.length?' 本机还有待交记录。'+pendingList()+'。请交给负责人，先在 Mac 核对是否已计入。':'';
-  const resolve=mobilePending.length?btn('resolve','核对待交记录','outline'):'';
+  const resolve=mobilePending.length?btn('resolve','核对待交记录','outline'):SGSLeague.hasReceipt()?btn('un-inspect','核对待交记录','outline'):'';
   root.setAttribute('aria-busy','false');
   root.innerHTML='<main class="boot" id="content"><img src="logo.svg" alt="SGS" width="96">'+empty('wifi-off','暂时无法打开积分板',text+saved,'<div class="reconnectTools">'+btn('retry',icon('refresh-cw')+'重新连接','dark')+resolve+'</div>')+'</main>';
 }
@@ -215,7 +216,7 @@ async function refresh(force=false){
     else if(was || force)render();
   }finally{loading=false;}
 }
-async function write(fields,message,after,onConflict){
+async function write(fields,message,after,onConflict,onFailure){
   if(busy||syncing)return;
   if(isClub()&&dialog.open&&dialog.dataset.term&&T.id!==dialog.dataset.term){
     dialog.close();return explain('所在学期已变更，请重新打开表单。');
@@ -235,6 +236,7 @@ async function write(fields,message,after,onConflict){
     if(message)toast(message);
     return true;
   }catch(e){
+    if(onFailure)onFailure(e);
     if(!T)return false;
     if(e.status===409&&onConflict){
       try{accept(await api('read?term='+T.id));render();onConflict(e.message);return false;}catch{}
@@ -446,7 +448,7 @@ function newTerm(){
   const name=month<2? (y-1)+' 年秋季':y+(month<8?' 年春季':' 年秋季');
   show('新建空白学期',form('newTerm',field('name','学期名称',state.terms.some(t=>t.name===name)?'':name,'例如 2027 年春季','required maxlength="32" autofocus')+
     '<label>本学期计分规则<select name="first">'+[5,4,6].map(f=>'<option value="'+f+'">'+f+' / 3 / 2 / 1　'+({5:'头游保胜 · 推荐',4:'允许平局',6:'加大头游权重'}[f])+'</option>').join('')+'</select></label>'+
-    (!T.demo && T.teams.some(t=>!t.retired)?'<label class="tick"><input type="checkbox" name="copy" checked>沿用当前在用搭档，积分从零开始</label>':'')+
+    (!T.demo && (T.teams.some(t=>!t.retired)||T.unified)?'<label class="tick"><input type="checkbox" name="copy" checked>沿用当前在用搭档'+(T.unified?'、综合赛名单与场次设置':'')+'，积分从零开始</label>':'')+
     '<p class="hint">旧学期完整保留，第一局记入后锁定新学期规则。</p>','创建学期'));
 }
 function teamForm(id){editDuo(id);}
@@ -610,6 +612,10 @@ function navigateHistory(a='',b='',date=''){
   go('history');
 }
 async function act(el){
+  if(el.dataset.action.startsWith('un-')){
+    if(!busy&&!syncing)return SGSLeague.action(el.dataset);
+    return;
+  }
   const d=el.dataset, action=d.action, id=d.id, m=id && T?(mobile?projected():getDesk(id)):null;
   const editFields={desk:id,version:Number(d.v),game:d.game};
   if(busy && action!=='cancel')return;
@@ -631,7 +637,7 @@ async function act(el){
   if(action==='nav')return go(d.to);
   if(broadcastAction(action,d)||sceneAction(action,d)||posterAction(action,d)||hallAction(action,d)||trialAction(action,d)||manageAction(action,d,el)||advisorAction(action,d,el))return;
   if(await leagueAction(action,d,m,el))return;
-  if(action==='rules')return rules();
+  if(action==='rules')return tab==='unified'?SGSLeague.action({action:'un-rules'}):rules();
   if(action==='tryRule')return rules(Number(d.value));
   if(action==='applyRule')return write({op:'rule',first:Number(d.first)},'计分规则已更新，榜单已重算。');
   if(action==='term')return termList();
@@ -753,6 +759,7 @@ dialog.addEventListener('submit',e=>{
   e.preventDefault();
   const f=e.target,d=f.dataset,mode=d.form, values=Object.fromEntries(new FormData(f));
   if(busy)return;
+  if(mode==='unified')return void SGSLeague.submit(f).catch(e=>explain(e.message));
   if(submitManage(mode,f,values)||submitAdvisor(mode,f,values)||submitLeagueForm(mode,f,values))return;
   if(mode==='team'){
     if(d.id)return void write({op:'rename',team:d.id,before:JSON.parse(d.before),values},'姓名和队名已更新，原积分保留。',()=>{rosterQuery='';});
@@ -790,13 +797,14 @@ async function exportXlsx(){
   if(isClub())return exportClubXlsx();
   try{
     const chosen=T, file=await api('export?term='+chosen.id,null,true);
+    const name=(chosen.unified?'SGS 综合赛 · ':'SGS 掼蛋 · ')+chosen.name.replace(/[\\/:*?"<>|]/g,'_')+'.xlsx';
     if(native){
-      const response=await api('native/save',{base64:file.base64,name:'SGS 掼蛋 · '+chosen.name.replace(/[\\/:*?"<>|]/g,'_')+'.xlsx'});
-      if(response.done)toast('已保存 Excel，含榜单、逐局记录和队伍名单。');
+      const response=await api('native/save',{base64:file.base64,name});
+      if(response.done)toast(chosen.unified?'已保存 Excel，含固定搭档与综合赛共六张表。':'已保存 Excel，含榜单、逐局记录和队伍名单。');
       return;
     }
     const u=URL.createObjectURL(file),a=document.createElement('a');
-    a.href=u; a.download='SGS 掼蛋 · '+chosen.name.replace(/[\\/:*?"<>|]/g,'_')+'.xlsx';
+    a.href=u; a.download=name;
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),15000);
   }catch(e){explain(e.message);}
 }

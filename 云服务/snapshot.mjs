@@ -20,6 +20,59 @@ function snapshotTime(v){
   return v;
 }
 
+// Player and match IDs are local to a term. Preserve them when restoring the
+// individual league into a fresh term, including references inside audit entries.
+function snapshotUnified(raw){
+  const error='综合联赛备份中的名单、赛果或复核记录不一致。';
+  snapshotFields(raw,['schema','target','players','matches']);
+  check(raw.schema===1&&int(raw.target,4,12)&&Array.isArray(raw.players)&&raw.players.length<=500&&
+    Array.isArray(raw.matches)&&raw.matches.length<=1000,error);
+  const roster=new Set(),names=new Set(),ids=new Set();
+  const players=raw.players.map(p=>{
+    snapshotFields(p,['id','name']);
+    const name=snapshotLabel(p.name,16);
+    check(snapshotId(p.id)&&!roster.has(p.id)&&!names.has(key(name)),error);
+    roster.add(p.id);names.add(key(name));
+    return {id:p.id,name};
+  });
+  const matches=raw.matches.map((m,i)=>{
+    check(object(m)&&snapshotId(m.id)&&!ids.has(m.id)&&int(m.version,1,200)&&
+      Array.isArray(m.log)&&m.log.length===m.version&&m.log[0]?.op==='uOpen',error);
+    ids.add(m.id);
+    check(m.sequence===i+1,'开桌顺序有误，请核对完整备份。');
+    const replay=unifiedMatch({...m,by:m.log[0].by},roster,m.id,snapshotTime(m.started),false,i+1);
+    // Strip later appends before reading a correction's replacement rounds. A correction
+    // can deliberately return a match to an empty or half-complete table.
+    const actions=[];
+    let after=m;
+    check(Array.isArray(m.rounds)&&m.rounds.length<=4,error);
+    let remaining=m.rounds.length;
+    for(let i=m.log.length-1;i>=1;i--){
+      const entry=m.log[i];
+      check(object(entry)&&typeof entry.op==='string',error);
+      const {op,by,reason,reviewer}=entry;
+      const action={op,by,reason,reviewer,version:i};
+      if(op==='uRound'){
+        check(remaining>0,error);
+        action.round=after.rounds[--remaining];
+      }
+      if(op==='uCorrect')action.rounds=after.rounds.slice(0,remaining);
+      if(op==='uPenalty'||op==='uVoid')action.penalties=after.penalties;
+      if(op!=='uRound'&&op!=='uConfirm'){
+        after=entry.before;
+        check(object(after)&&Array.isArray(after.rounds)&&after.rounds.length<=4,error);
+        remaining=after.rounds.length;
+      }
+      actions.push(action);
+    }
+    for(const a of actions.reverse())unifiedAdvance(replay,a,snapshotTime(m.log[a.version].at));
+    check(equal(m,replay),error);
+    return replay;
+  });
+  unifiedSlots(matches);
+  return {schema:1,target:raw.target,players,matches};
+}
+
 // On export project approved fields only. On import reject even unused extra fields.
 // Never spread external objects into rows consumed by the league.
 function snapshotTerm(raw,importing){
@@ -38,7 +91,7 @@ function snapshotTerm(raw,importing){
     check(teams.has(id),'备份含没有对应队伍的记录。');
     return teams.get(id);
   }
-  fields(raw,['id','name','first','demo','teams','desks'],['calendar','members']);
+  fields(raw,['id','name','first','demo','teams','desks'],['calendar','members','unified']);
   check(raw.demo===false&&[4,5,6].includes(raw.first)&&Array.isArray(raw.teams)&&raw.teams.length<=500&&
     Array.isArray(raw.desks)&&raw.desks.length<=4000,'备份中的学期、规则或记录数无效。');
 
@@ -70,6 +123,13 @@ function snapshotTerm(raw,importing){
   }
   const t={id:identity(raw.id),name:portable(raw.name,32,'学期'),first:raw.first,demo:false,teams:[],desks:[]};
   if(Object.hasOwn(raw,'members'))t.members=memberList(raw.members);
+  if(Object.hasOwn(raw,'unified')){
+    try{t.unified=snapshotUnified(raw.unified);}
+    catch(e){
+      if(e instanceof Refusal)throw new Refusal(e.message,400);
+      throw e;
+    }
+  }
   for(const item of raw.teams){
     fields(item,['id','name','p1','p2','retired']);
     check(typeof item.retired==='boolean','队伍状态无效。');
@@ -170,7 +230,8 @@ async function clubSnapshot(request,env){
     check(backup.format===clubSnapshotFormat&&backup.version===1,'请选择联机积分册的学期备份。');
     const term=snapshotTerm(backup.term,true);
     term.name=name;
-    const proof=await sha(auth.digest+'\nsnapshot\n'+canonical(data));
+    // A Texas before-image nests chips one level deeper than a legacy draw.
+    const proof=await sha(auth.digest+'\nsnapshot\n'+canonical(data,term.unified?-1:0));
     function replay(book){
       check(book.proof===proof,'操作编号已用于其他提交，请核对最新名单。',409);
       return reply(view(book,auth.scope));

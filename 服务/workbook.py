@@ -164,7 +164,7 @@ def make_book(title, sheets):
             refs.append(f'<sheet name={quoteattr(name)} sheetId="{i}" r:id="r{i}"/>')
             links.append(rel(i, "worksheet", path))
             types.append(override(path, "worksheet"))
-            write("xl/" + path, _sheet(f"  SGS   /   {_clean(title)}   ·   {name}",
+            write("xl/" + path, _sheet(f"  SGS   /   {_clean(sheet.get('title', title))}   ·   {name}",
                                        sheet["columns"], sheet["rows"]))
         write("_rels/.rels", relationships(rel(1, "officeDocument", "xl/workbook.xml")))
         write("xl/workbook.xml", f'<workbook xmlns="{_MAIN}" xmlns:r="{_REL}">'

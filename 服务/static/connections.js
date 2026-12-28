@@ -5,13 +5,18 @@ const liveOn=date=>T.desks.filter(d=>d.day===date&&!d.closed).sort((a,b)=>a.numb
 const phoneState=id=>state.activity?.[id]||'waiting';
 const statusWord=id=>({recent:'近期有响应',quiet:'暂未响应',waiting:'等待扫码'})[phoneState(id)];
 function connectionCount(){
+  if(tab==='unified'&&T.unified){
+    const active=T.unified.matches.filter(m=>['open','submitted'].includes(m.status));
+    const responding=active.filter(m=>phoneState('u.'+T.id+'.'+m.id)==='recent').length;
+    return '综合赛 · '+responding+' / '+active.length+' 桌近期有响应';
+  }
   const ds=liveOn(day),recent=ds.filter(m=>phoneState(m.id)==='recent').length;
   return ds.length?'所选日期 · '+recent+' / '+ds.length+' 桌近期有响应':'所选日期暂无进行中的牌桌';
 }
 function connectionBar(){
   const desks=liveOn(day),m=desks.find(d=>d.id===selected)||desks[0];
   return '<div class="lanBar">'+icon('wifi',16)+'<span>手机接入已开启</span><span class="roomSummary">'+connectionCount()+'</span>'+
-    (m?btn('invite','各桌接入'+icon('chevron-right',15),'textBtn',{id:m.id}):'')+btn('networkOff','关闭接入','textBtn')+'</div>';
+    (m&&tab!=='unified'?btn('invite','各桌接入'+icon('chevron-right',15),'textBtn',{id:m.id}):'')+btn('networkOff','关闭接入','textBtn')+'</div>';
 }
 function phoneLabel(m){
   return '<span class="linkPulse" data-pulse="'+m.id+'" data-level="'+phoneState(m.id)+'"><i></i>'+statusWord(m.id)+'</span>';

@@ -509,6 +509,62 @@ let score = URL(fileURLWithPath:CommandLine.arguments[1], isDirectory:true).appe
         try await wait(main,"document.querySelector('.arenaDesk.closed .scorerReady') && !document.querySelector('.arenaDesk video')")
         try await snap(main,"native_finished")
     }
+    func checkIndividual(_ main: WKWebView) async throws {
+        set("individual league, two projects, native file roundtrip")
+        try await click(main,"[data-action=nav][data-to=unified]")
+        try await click(main,"[data-action=un-add]")
+        let signup = try await evalAsync(main, """
+            const form = document.querySelector('dialog[open] form');
+            form.elements.names.value=Array.from({length:8},(_,i)=>'测试席'+i).join(String.fromCharCode(10));
+            await SGSLeague.submit(form);
+            return T.unified?.players.length===8;
+        """)
+        guard signup as? Bool == true else {throw NSError(domain:"signup",code:42)}
+        try await click(main,"[data-action=un-draw]")
+        let roundtrip = try await evalAsync(main, """
+            const form = document.querySelector('dialog[open] form');
+            // Native message dictionaries may cross the bridge in a different key order.
+            const canonical=value=>JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?
+              Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+            const previous=canonical(T.desks);
+            [...form.querySelectorAll('[data-seat]')].forEach((sel,i)=>sel.value=i<4?'gd':'tx');
+            form.elements.by.value='记分员';
+            await SGSLeague.submit(form);
+            if(T.unified.matches.length!==2)return 'draw';
+            for(const [i,chips] of [[520,440,360,280],[460,420,380,340]].entries()){
+              document.querySelector('#root [data-action=un-round]').click();
+              const f=document.querySelector('dialog[open] form');
+              [...f.querySelectorAll('[name=chip'+i+']')].forEach((input,j)=>input.value=chips[j]);
+              for(const k of ['hands','wait','missed'])f.elements[k+i].value=k==='hands'?6:0;
+              f.elements.by.value='记分员';
+              await SGSLeague.submit(f);
+            }
+            document.querySelector('#root [data-action=un-confirm]').click();
+            const f=document.querySelector('dialog[open] form');
+            f.elements.by.value='复核员';
+            await SGSLeague.submit(f);
+            const term=T.id,m=T.unified.matches[1];
+            if(m.status!=='confirmed'||SGSScore.result(m).scores[0].toFixed(2)!=='72.91')return 'points';
+            const xlsx=await api('export?term='+term);
+            if(!xlsx.base64.startsWith('UEsD'))return 'excel';
+            const snapshot=await api('archive/export',{term});
+            const file=new TextDecoder().decode(Uint8Array.from(atob(snapshot.base64),x=>x.charCodeAt(0)));
+            const preview=await api('archive/preview',{file});
+            if(preview.matches!==2||preview.players!==8)return 'preview';
+            const recovered=await api('archive/recover',{id:preview.id,name:'综合赛核对副本'});
+            const again=await api('read?term='+term);
+            if(again.term.id!==term)return 'wrong active id';
+            if(recovered.term.id===term)return 'copied over active';
+            if(canonical(again.term.desks)!==previous)return 'legacy';
+            return canonical(again.term.unified)===canonical(recovered.term.unified)?'ok':'snapshot';
+        """)
+        guard roundtrip as? String == "ok" else {
+            print("individual test failed", roundtrip as? String ?? "missing result")
+            throw NSError(domain:"unified",code:43)
+        }
+        try await snap(main,"native_individual")
+        print("PASS native multi-table draw, Texas entries, sign-off, Excel, separate archive restore and legacy preservation")
+    }
     func exercise() async throws {
         let host=desktop!, main=view(host)
         set("real index, native bridge, local.py, initial dashboard")
@@ -611,6 +667,7 @@ let score = URL(fileURLWithPath:CommandLine.arguments[1], isDirectory:true).appe
         try await wait(main,"document.querySelector('.arenaDesk.closed')")
         host.command("scene")
         try await wait(main,"document.querySelector('.felt.closed')")
+        try await checkIndividual(main)
         print("PASS: WebKit animated scoreboard, angles and classic state, club entry, recruitment, awards, six views, settings, archives, invitation, phone A3 undo, roster correction, scoring, projection and replay.")
     }
 }

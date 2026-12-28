@@ -102,13 +102,19 @@ function updateDuo(f){
   name.placeholder=value||'留空后自动使用两位队员的名字';
   const err=$('.dialogError',dialog);if(err)err.hidden=true;
 }
+function individualSummary(){
+  if(!T.unified)return '';
+  const u=T.unified,unfinished=u.matches.filter(m=>['open','submitted','hold'].includes(m.status)).length;
+  return '综合赛 '+u.players.length+' 人 · '+u.matches.length+' 场'+(unfinished?' · '+unfinished+' 场未结算':'');
+}
 function manageTerm(){
   const games=checkTotals(T.desks).n, live=T.desks.filter(m=>!m.closed).length;
   const counts=nonRetired().length+' 队在用 · '+games+' 局'+(live?' · '+live+' 桌记分中':'');
-  show('管理学期','<div class="pairPreview">'+icon('calendar-days',25)+'<div><b>'+esc(T.name)+'</b><small>'+counts+'</small></div></div>'+
+  show('管理学期','<div class="pairPreview">'+icon('calendar-days',25)+'<div><b>'+esc(T.name)+'</b><small>'+counts+'</small>'+
+    (T.unified?'<small>'+individualSummary()+'</small>':'')+'</div></div>'+
     '<div class="stack termManagement">'+[
      ['renameTerm','pencil','修改学期名称'],
-     ...(!T.demo&&T.desks.length?[['restartTerm','rotate-ccw','清空成绩，保留在用名单']]:[]),
+     ...(!T.demo&&(T.desks.length||T.unified?.matches.length)?[['restartTerm','rotate-ccw','清空成绩，保留在用名单']]:[]),
      ['archiveTerm','minus-circle','移除这个学期'],
      ['showBin','history','回收站 · '+(state.bin?.length||0)+' 项']
     ].map(([a,i,t])=>btn(a,'<span>'+icon(i)+t+'</span>'+icon('chevron-right',15),'termItem')).join('')+'</div>'+
@@ -116,9 +122,9 @@ function manageTerm(){
 }
 function recycle(){
   const entries=state.bin||[];
-  const rows=entries.map(x=>'<li><div><small>'+({term:'学期',desk:'牌桌',team:'队伍'}[x.kind])+' · '+x.when.slice(0,16).replace('T',' ')+(x.games?' · '+x.games+' 局':'')+'</small><b>'+esc(x.name)+'</b></div>'+
+  const rows=entries.map(x=>'<li><div><small>'+({term:'学期',desk:'牌桌',team:'队伍'}[x.kind])+' · '+x.when.slice(0,16).replace('T',' ')+(x.games?' · '+x.games+' 局':'')+(x.individual?' · 综合赛 '+x.individual+' 场':'')+'</small><b>'+esc(x.name)+'</b></div>'+
     btn('restoreAsk',icon('rotate-ccw',14)+'恢复','outline',{id:x.id})+'</li>').join('');
-  show('回收站',(rows?'<p class="hint">这里保留全部已移除的学期，以及当前学期移除的牌桌和队伍。恢复后牌桌保持收桌，旧桌码失效。</p><ul class="binList">'+rows+'</ul>':
+  show('回收站',(rows?'<p class="hint">这里保留全部已移除的学期，以及当前学期移除的牌桌和队伍。恢复后固定队牌桌保持收桌，综合赛保留原状态，旧桌码失效。</p><ul class="binList">'+rows+'</ul>':
     empty('history','回收站是空的','移除的牌桌、队伍和学期会出现在这里。'))+btn('manageTerm',icon('arrow-left',15)+'管理学期','textBtn'));
 }
 function restoreAsk(id){
@@ -130,7 +136,7 @@ function restoreAsk(id){
     let name=item.name,i=1;
     while(used(name))name=Array.from(item.name).slice(0,22).join('')+' · 恢复 '+i++;
     return show('恢复学期',form('restoreItem',field('name','学期名称',name,'','required maxlength="32"')+
-      '<p class="hint">恢复 '+item.games+' 局，不会覆盖现有学期。牌桌将保持收桌。</p>','确认恢复',controls));
+      '<p class="hint">恢复固定搭档 '+item.games+' 局，牌桌将保持收桌。'+(item.individual?'综合赛 '+item.individual+' 场保留原状态。':'')+'不会覆盖现有学期。</p>','确认恢复',controls));
   }
   return confirmBox(item.kind==='desk'?'恢复牌桌':'恢复队伍','恢复「'+item.name+'」。'+(item.kind==='desk'?'恢复的 '+item.games+' 局会重新计入积分。':'原来的队员和队名会一起恢复。'),'restoreItem','确认恢复',controls);
 }
@@ -146,8 +152,9 @@ function archiveConfirm(op,id){
   }else{
     const reset=op==='restartTerm';
     title=reset?'清空成绩，保留名单':'移除本学期';caption=reset?'确认重新开始':caption;
-    body='「'+T.name+'」有 '+checkTotals(T.desks).n+' 局，'+T.desks.filter(m=>!m.closed).length+' 桌正在记分。'+
-      (reset?'保留在用搭档和计分规则，从零分重新开始。原学期整体移入回收站。':'这个学期会移入回收站。'+(state.terms.length===1?'将自动建立一个空白学期。':''))+'所有原桌码将失效。';
+    body='「'+T.name+'」固定搭档有 '+checkTotals(T.desks).n+' 局，'+T.desks.filter(m=>!m.closed).length+' 桌正在记分。'+
+      (T.unified?individualSummary()+'。':'')+
+      (reset?'保留在用搭档、计分规则'+(T.unified?'、综合赛名单与评奖场次':'')+'，重新开始。原学期整体移入回收站。':'这个学期会移入回收站。'+(state.terms.length===1?'将自动建立一个空白学期。':''))+'所有原桌码将失效。';
   }
   confirmBox(title,body+' 可以在「学期 → 回收站」恢复。','archiveConfirm',caption,data,true);
 }
@@ -227,8 +234,9 @@ function clubGuide(){
     ['04','下课前核对','先让手机确认已同步，再收桌。总分应等于有效局数 × '+(T.first+6)+'。误记可更正或作废。改队员姓名会保留原分，实际换人用「更换搭档」，新组合从零开始。'],
     ['05','赛后复盘','用「积分榜」查看名次、导出海报。3D 赛场里从大屏的「各桌比分」点一桌回放。联赛复盘可比较出勤、推演四局。AI 单独在 API 设置中配置，发送前可先预览。']
   ];
-  const keys=[['⌘ N','开新桌'],['A / B → 2 / 3 / 4','头游与搭档'],['⌘ Z','撤销刚记的一局'],['Esc','重选或退出大屏'],['⌘ 1 至 6','切换页面'],['⌘ J','切换 3D 与经典版'],['⌘ L','大屏展示'],['⌘ ,','API 设置'],['⌘ E','导出 Excel'],['⌘ /','活动指南']];
-  show('活动指南与快捷键','<div class="guideCover"><span>掼蛋双人联赛</span><b>16:30 至 17:10</b><p>头游 '+T.first+' 分　 二游 3 分　 三游 2 分　 末游 1 分</p></div>'+
+  headings.push(['06','个人综合赛','到「综合赛」登记公开昵称。选择四局掼蛋或 4 至 8 人德州。多人可同时抽签，德州上下段各发 400。录完后由另一人复核。固定搭档榜独立保留。']);
+  const keys=[['⌘ N','开新桌'],['A / B → 2 / 3 / 4','头游与搭档'],['⌘ Z','撤销刚记的一局'],['Esc','重选或退出大屏'],['⌘ 1 至 6','固定搭档联赛'],['⌘ 7','综合赛'],['⌘ J','切换 3D 与经典版'],['⌘ L','大屏展示'],['⌘ ,','API 设置'],['⌘ E','导出 Excel'],['⌘ /','活动指南']];
+  show('活动指南与快捷键','<div class="guideCover"><span>掼蛋与德州</span><b>16:30 至 17:10</b><p>固定搭档联赛　/　个人综合赛</p></div>'+
     '<div class="guideBody">'+headings.map(([n,h,t])=>'<section><b>'+n+'</b><div><h3>'+h+'</h3><p>'+t+'</p></div></section>').join('')+'</div>'+
     '<div class="guideKeys">'+keys.map(([k,t])=>'<div><span>'+t+'</span><kbd>'+k+'</kbd></div>').join('')+'</div>'+
     '<div class="formBtns">'+btn('rules','计分规则','outline')+btn('cancel','完成','dark')+'</div>','clubGuide');

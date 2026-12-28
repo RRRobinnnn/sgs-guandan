@@ -1,15 +1,18 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src data:; style-src 'sha256-DEY/YTu0wI73ByS9+HooAngRbOjP0T0nL/XpBqOLwnI='; script-src 'sha256-rp45T1ahv9cUHh7KLKIyM9bvov05AHravuZj+lhapFI='"><meta name="theme-color" content="#111f1a"><title>SGS 掼蛋联赛 · 离线核账</title><style>*{box-sizing:border-box}body{margin:0;background:#101e1a;color:#f7f5e9;font:16px/1.66 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}button,input{font:inherit}main,header{max-width:1000px;margin:auto;padding:0 32px}header,.line{display:flex;align-items:center;justify-content:space-between;gap:16px}header{padding-block:24px;color:#b3c8bb;font-size:14px}header b{color:#e9efe7;font-size:18px;letter-spacing:.06em}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,5vw,53px);line-height:1.2;letter-spacing:-.04em;font-weight:630;margin-bottom:14px}p{max-width:750px;color:#b3c8bb}.kicker{color:#ebc284;font-size:13px;letter-spacing:.18em;font-weight:650;margin:24px 0 10px}.files{margin:34px 0 18px;display:grid;grid-template-columns:1fr 1fr;gap:16px}.files section{padding:23px;border:1px solid #385249;border-radius:16px;background:#172a23;display:flex;align-items:flex-start;flex-direction:column;gap:8px;min-width:0}.files section>div{color:#c5d2c6;font-size:15px;overflow-wrap:anywhere;flex:1 0 auto}.files b{font-size:18px}.files b i{color:#efc58b;font-style:normal;margin-right:10px}.files section .message{color:#f7c499}button{cursor:pointer;border:1px solid transparent;background:#e5ebd9;color:#142a22;border-radius:9px;padding:10px 16px;font-size:15px;font-weight:650;line-height:1.5;min-height:46px;margin-top:12px}button:hover{background:#fff}button:disabled{opacity:.52;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #ffc77c;outline-offset:4px}button#erase{background:none;border:1px solid #567667;color:#d6e6d7;margin:0;padding:7px 12px;white-space:nowrap}#erase:hover{background:#274939}label{display:flex;align-items:center;gap:6px;color:#d6e6d7;font-size:15px}input[type=checkbox]{width:18px;height:18px;accent-color:#c9dcc4}#empty,#results{margin:26px 0 16px;border-radius:16px;padding:28px;background:#f7f6ee;color:#213b30}#empty p,#results p,#matches{color:#54675b;font-size:15px}h2{font-size:21px;margin:0 0 8px}#name{overflow-wrap:anywhere}#count{font-size:clamp(18px,3.3vw,29px);font-weight:650;margin:6px 0}#matches{margin:10px 0 6px;padding-left:1.4em}#status{font-weight:670;font-size:17px;margin:18px 0 10px;background:#e4eade;color:#335a47;padding:14px;border-radius:9px}#status.warn{background:#f3dfca;color:#7a3812}table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:right;padding:11px 4px;border-bottom:1px solid #dcded5;white-space:nowrap}td:nth-child(2),th:nth-child(2){text-align:left;padding-left:18px;white-space:normal;overflow-wrap:anywhere}th{color:#657369;font-size:13px}th:first-child,td:first-child{text-align:left}td:last-child{font-weight:700}footer{padding:4px 0 50px;color:#9bb3a4;font-size:13px}ul:empty{display:none}@media(max-width:650px){main,header{padding-inline:16px}.files{grid-template-columns:1fr;margin:20px 0;gap:12px}.files section{padding:16px}.files button{width:100%;margin-top:5px}#empty,#results{padding:16px}header{padding-block:16px}.kicker{margin-top:14px}header b{font-size:15px}table{font-size:13px}td:nth-child(2),th:nth-child(2){padding-left:5px}label{font-size:14px}th,td{padding-inline:2px}.line{gap:8px}}@media print{body{background:white;color:#111}header,.kicker,h1,main>p,.files,.line,#empty,footer{display:none}#results{padding:0;background:white}tr{break-inside:avoid}}</style></head>
-<body><header><b>SGS　掼蛋联赛</b><span>离线工具　/　1.0.0</span></header>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src data:; style-src 'sha256-DEY/YTu0wI73ByS9+HooAngRbOjP0T0nL/XpBqOLwnI='; script-src 'sha256-giKmBFsH8aJLF1FqNmVv19aW1q2u2z5mXVHxqRIz9Lo='"><meta name="theme-color" content="#111f1a"><title>SGS 掼蛋联赛 · 离线核账</title><style>*{box-sizing:border-box}body{margin:0;background:#101e1a;color:#f7f5e9;font:16px/1.66 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}button,input{font:inherit}main,header{max-width:1000px;margin:auto;padding:0 32px}header,.line{display:flex;align-items:center;justify-content:space-between;gap:16px}header{padding-block:24px;color:#b3c8bb;font-size:14px}header b{color:#e9efe7;font-size:18px;letter-spacing:.06em}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,5vw,53px);line-height:1.2;letter-spacing:-.04em;font-weight:630;margin-bottom:14px}p{max-width:750px;color:#b3c8bb}.kicker{color:#ebc284;font-size:13px;letter-spacing:.18em;font-weight:650;margin:24px 0 10px}.files{margin:34px 0 18px;display:grid;grid-template-columns:1fr 1fr;gap:16px}.files section{padding:23px;border:1px solid #385249;border-radius:16px;background:#172a23;display:flex;align-items:flex-start;flex-direction:column;gap:8px;min-width:0}.files section>div{color:#c5d2c6;font-size:15px;overflow-wrap:anywhere;flex:1 0 auto}.files b{font-size:18px}.files b i{color:#efc58b;font-style:normal;margin-right:10px}.files section .message{color:#f7c499}button{cursor:pointer;border:1px solid transparent;background:#e5ebd9;color:#142a22;border-radius:9px;padding:10px 16px;font-size:15px;font-weight:650;line-height:1.5;min-height:46px;margin-top:12px}button:hover{background:#fff}button:disabled{opacity:.52;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #ffc77c;outline-offset:4px}button#erase{background:none;border:1px solid #567667;color:#d6e6d7;margin:0;padding:7px 12px;white-space:nowrap}#erase:hover{background:#274939}label{display:flex;align-items:center;gap:6px;color:#d6e6d7;font-size:15px}input[type=checkbox]{width:18px;height:18px;accent-color:#c9dcc4}#empty,#results{margin:26px 0 16px;border-radius:16px;padding:28px;background:#f7f6ee;color:#213b30}#empty p,#results p,#matches{color:#54675b;font-size:15px}h2{font-size:21px;margin:0 0 8px}#name{overflow-wrap:anywhere}#count{font-size:clamp(18px,3.3vw,29px);font-weight:650;margin:6px 0}#matches{margin:10px 0 6px;padding-left:1.4em}#status{font-weight:670;font-size:17px;margin:18px 0 10px;background:#e4eade;color:#335a47;padding:14px;border-radius:9px}#status.warn{background:#f3dfca;color:#7a3812}table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:right;padding:11px 4px;border-bottom:1px solid #dcded5;white-space:nowrap}td:nth-child(2),th:nth-child(2){text-align:left;padding-left:18px;white-space:normal;overflow-wrap:anywhere}th{color:#657369;font-size:13px}th:first-child,td:first-child{text-align:left}td:last-child{font-weight:700}footer{padding:4px 0 50px;color:#9bb3a4;font-size:13px}ul:empty{display:none}@media(max-width:650px){main,header{padding-inline:16px}.files{grid-template-columns:1fr;margin:20px 0;gap:12px}.files section{padding:16px}.files button{width:100%;margin-top:5px}#empty,#results{padding:16px}header{padding-block:16px}.kicker{margin-top:14px}header b{font-size:15px}table{font-size:13px}td:nth-child(2),th:nth-child(2){padding-left:5px}label{font-size:14px}th,td{padding-inline:2px}.line{gap:8px}}@media print{body{background:white;color:#111}header,.kicker,h1,main>p,.files,.line,#empty,footer{display:none}#results{padding:0;background:white}tr{break-inside:avoid}}</style></head>
+<body><header><b>SGS　策略博弈社</b><span>离线核账　/　2.0</span></header>
 <main><div class="kicker">学期积分册</div><h1>核对迁移前后的成绩</h1>
-<p>只选原备份就能查看学期榜。完成恢复后，再选新站导出的 JSON，逐局检查是否一致。文件只在当前页面读取，不上传、不写入联赛。</p>
+<p>选择原备份即可重算掼蛋队伍榜与个人综合榜。恢复后，再选新站导出的 JSON，逐桌核对比赛和变更记录。文件只在当前页面读取，不上传、不写入联赛。</p>
 <div class="files"><section><b><i>01</i>原备份</b><div id="state0" aria-live="polite"></div><input id="file0" type="file" autocomplete="off" accept=".json,application/json" hidden><button id="btn1">选择原备份</button></section>
 <section><b><i>02</i>恢复后的备份</b><div id="state1" aria-live="polite"></div><input id="file1" autocomplete="off" type="file" accept=".json,application/json" hidden><button id="btn2" disabled>选择恢复后的文件</button></section></div>
-<div class="line"><label><input type="checkbox" autocomplete="off" id="names">显示学期、队名与搭档</label><button id="erase">清空页面</button></div>
+<div class="line"><label><input type="checkbox" autocomplete="off" id="names">显示学期、队名、搭档和昵称</label><button id="erase">清空页面</button></div>
 <section id="empty"><h2>使用「导出当前学期 JSON」保存的文件</h2><p>在联赛里点「在线 · 管理员」→「在线学期备份与恢复」。每份文件最大 2 MB。请在新站继续记分前做一次对照，保留两份原文件。Excel 和本机积分册请留在对应应用中查阅。</p></section>
 <section id="results" hidden><h2 id="name"></h2><div id="count"></div><p id="formula"></p><div id="status" role="status"></div><ul id="matches"></ul>
+<section id="individual" hidden><h2>个人综合榜</h2><p id="games"></p><p id="progress"></p>
+<table aria-label="原备份个人综合榜"><thead><tr><th>组别</th><th>社员</th><th>已计</th><th>待核</th><th>积分</th></tr></thead><tbody id="persons"></tbody></table></section>
+<h2 id="legacy" hidden>掼蛋队伍榜</h2>
 <table aria-label="原备份学期积分榜"><thead><tr><th>名次</th><th>队伍</th><th>局数</th><th>胜 / 平 / 负</th><th>总分</th></tr></thead><tbody id="rows"></tbody></table></section>
-<footer>计分按原备份的头游分值重算，已作废的小局不计入。两份文件均通过格式检查后，按原记录顺序核对搭档、赛程、桌次、时间、记分来源与更正信息。忽略学期名和迁移生成的新编号。核对结果只说明两份文件的内容关系，无法证明文件来源或写入线上数据库。</footer></main>
+<footer>队伍榜按原头游分值重算，作废小局不计分。综合榜按登记顺序计入限额内的正式赛，未复核时保留位置，纪律零分占用场次。两份备份均通过格式检查后再逐桌核对记录。忽略学期名和迁移生成的新编号，保留并比对综合赛编号。核对结果只说明文件内容关系，无法证明文件来源或已写入线上数据库。</footer></main>
 <script>'use strict';
 (()=>{
 const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
@@ -27,6 +30,14 @@ class Refusal extends Error {
 function check(test, message, status = 400) {
   if (!test) throw new Refusal(message, status);
 }
+
+function canonical(x, depth = 0) {
+  check(depth < 12, '提交内容嵌套过深。');
+  if (Array.isArray(x)) return '[' + x.map(y=>canonical(y, depth+1)).join(',') + ']';
+  if (object(x)) return '{' + Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k], depth+1)).join(',') + '}';
+  return JSON.stringify(x);
+}
+const equal = (x, y) => canonical(x) === canonical(y);
 
 function unsafeLabel(s) {
   const normalized=s.normalize('NFKC'), compact=normalized.replace(/\s+/gu,'');
@@ -118,6 +129,130 @@ function calendar(teams,start) {
   return {id:uid(),roster,rounds};
 }
 
+function unifiedSeats(ids,game,roster) {
+  check(['gd','tx'].includes(game)&&Array.isArray(ids)&&int(ids.length,4,game==='gd'?4:8),
+    '掼蛋须为 4 人，德州须为 4 到 8 人。');
+  check(new Set(ids).size===ids.length && ids.every(id=>roster.has(id)),'请核对参赛人员，不能重复或缺失。');
+  return [...ids];
+}
+function drawSeats(ids) {
+  const draw=new Uint32Array(1);
+  for(let i=ids.length-1;i>0;i--){
+    const bound=2**32-2**32%(i+1);
+    do {crypto.getRandomValues(draw);} while (draw[0]>=bound);
+    const j=draw[0]%(i+1);
+    [ids[i],ids[j]]=[ids[j],ids[i]];
+  }
+}
+function unifiedMatch(b,roster,id,started,shuffle,sequence) {
+  const {number,game,official,minutes,slow}=b;
+  const day=activityDay(b.day),players=unifiedSeats(b.players,game,roster),by=label(b.by,16);
+  check(int(number,1,99)&&typeof official==='boolean'&&[30,35,40].includes(minutes)&&typeof slow==='boolean',
+    '请核对桌号、比赛类型和时长。');
+  if(official&&shuffle)drawSeats(players);
+  return {id,sequence,day,number,game,official,players,minutes,slow,started,version:1,status:'open',
+    rounds:[],signer:'',reviewer:'',penalties:[],log:[{at:started,op:'uOpen',by,reason:''}]};
+}
+function unifiedRound(m,r) {
+  if(m.game==='gd'){
+    score(5,r);
+    return r;
+  }
+  const n=m.players.length;
+  check(object(r)&&Object.keys(r).every(k=>['chips','hands','wait','missed','duration','firstOut'].includes(k))&&
+    Array.isArray(r.chips)&&r.chips.length===n&&
+    r.chips.every(c=>int(c,0,400*n)&&c%10===0)&&r.chips.reduce((s,c)=>s+c,0)===400*n,
+    '请逐人核账，每人筹码须为非负的 10 倍数，全桌合计 '+n*400+' 点。');
+  check(int(r.hands,1,100)&&int(r.wait,0,40)&&int(r.missed,0,n),
+    '每段至少一手，请核对总手数、等待分钟和漏大盲人数。');
+  const row={chips:[...r.chips],hands:r.hands,wait:r.wait,missed:r.missed};
+  if(Object.hasOwn(r,'duration')){
+    check(int(r.duration,1,7200),'每段时长须为 1 至 7200 秒的整数。');
+    row.duration=r.duration;
+  }
+  if(Object.hasOwn(r,'firstOut')){
+    check(Object.hasOwn(row,'duration')&&int(r.firstOut,1,row.duration)&&r.chips.includes(0),
+      '首次出局需有人余额为零，秒数须在 1 和该段时长之间。');
+    row.firstOut=r.firstOut;
+  }
+  return row;
+}
+function unifiedSlots(matches) {
+  const official=new Set(),active=new Set(),tables=new Set();
+  for(const m of matches){
+    const day=m.day+'/';
+    if(m.official)for(const id of m.status==='void'?m.penalties:m.players){
+      check(!official.has(day+id),'一人同一天只能登记一场正式赛，请核对日期和名单。',409);
+      official.add(day+id);
+    }
+    if(m.status==='confirmed'||m.status==='void')continue;
+    check(!tables.has(day+m.number),'当日该桌尚未完成，请核对桌号。',409);
+    tables.add(day+m.number);
+    for(const id of m.players){
+      check(!active.has(day+id),'有人正在另一桌参赛或等待复核，请核对名单。',409);
+      active.add(day+id);
+    }
+  }
+}
+function unifiedAdvance(m,b,at) {
+  check(m.version===b.version,'本桌记录已有变化，请刷新核对。',409);
+  check(m.log.length<200,'本桌记录已达上限，请联系负责人。',409);
+  const {op}=b,by=label(b.by,16),limit=m.game==='gd'?4:2;
+  const {status,rounds,signer,reviewer,penalties}=m;
+  const entry={at,op,by,reason:''};
+  if(op!=='uRound'&&op!=='uConfirm'){
+    entry.reason=label(b.reason,100);
+    entry.before={status,rounds,signer,reviewer,penalties};
+  }
+  if(op==='uVoid'||op==='uPenalty'){
+    entry.reviewer=label(b.reviewer,16);
+    check(key(by)!==key(entry.reviewer),'操作和复核需要两位不同的署名。');
+    check(Array.isArray(b.penalties)&&(m.official||op==='uVoid'&&!b.penalties.length)&&
+      new Set(b.penalties).size===b.penalties.length&&b.penalties.every(id=>m.players.includes(id)),
+      '纪律处理只能选择本桌正式参赛者。');
+  }
+  switch(op){
+    case 'uRound':
+      check(status==='open'&&rounds.length<limit,'请先核对当前记分进度。',409);
+      m.rounds=[...rounds,unifiedRound(m,b.round)];
+      if(m.rounds.length===limit){m.status='submitted';m.signer=by;}
+      break;
+    case 'uConfirm':
+      check(status==='submitted','只可复核已交表的比赛。',409);
+      check(key(by)!==key(signer),'请由另一位成员署名复核。');
+      m.status='confirmed';m.reviewer=by;
+      break;
+    case 'uHold':
+      check(['open','submitted','confirmed'].includes(status),'这桌目前不能暂停。',409);
+      m.status='hold';
+      break;
+    case 'uResume':
+      check(status==='hold','这桌没有暂停。',409);
+      m.status=rounds.length===limit?'submitted':'open';m.reviewer='';
+      break;
+    case 'uCorrect':
+      check(status!=='void','请先恢复作废的比赛。',409);
+      check(Array.isArray(b.rounds)&&b.rounds.length<=limit,'请核对更正的局数或段数。');
+      m.rounds=b.rounds.map(r=>unifiedRound(m,r));
+      m.signer=by;m.reviewer='';m.status=m.rounds.length===limit?'submitted':'open';
+      break;
+    case 'uVoid':
+      check(status!=='void','本桌已经作废。',409);
+      m.status='void';m.signer=by;m.reviewer=entry.reviewer;m.penalties=[...b.penalties];
+      break;
+    case 'uRestore':
+      check(status==='void','只能恢复已作废的比赛。',409);
+      m.status='hold';m.penalties=[...m.log.at(-1).before.penalties];m.signer=m.log.at(-1).before.signer;m.reviewer='';
+      break;
+    case 'uPenalty':
+      check(m.official&&status==='confirmed','只有已确认的正式赛能登记纪律处理。',409);
+      m.penalties=[...b.penalties];
+      break;
+    default: check(false,'无效的个人赛操作。');
+  }
+  m.version++;m.log.push(entry);
+}
+
 // Concatenated after engine.mjs. A snapshot is a portable copy, never a replacement.
 const clubSnapshotFormat='sgs-guandan-term';
 const clubSnapshotLimit=2_000_000;
@@ -140,6 +275,59 @@ function snapshotTime(v){
   return v;
 }
 
+// Player and match IDs are local to a term. Preserve them when restoring the
+// individual league into a fresh term, including references inside audit entries.
+function snapshotUnified(raw){
+  const error='综合联赛备份中的名单、赛果或复核记录不一致。';
+  snapshotFields(raw,['schema','target','players','matches']);
+  check(raw.schema===1&&int(raw.target,4,12)&&Array.isArray(raw.players)&&raw.players.length<=500&&
+    Array.isArray(raw.matches)&&raw.matches.length<=1000,error);
+  const roster=new Set(),names=new Set(),ids=new Set();
+  const players=raw.players.map(p=>{
+    snapshotFields(p,['id','name']);
+    const name=snapshotLabel(p.name,16);
+    check(snapshotId(p.id)&&!roster.has(p.id)&&!names.has(key(name)),error);
+    roster.add(p.id);names.add(key(name));
+    return {id:p.id,name};
+  });
+  const matches=raw.matches.map((m,i)=>{
+    check(object(m)&&snapshotId(m.id)&&!ids.has(m.id)&&int(m.version,1,200)&&
+      Array.isArray(m.log)&&m.log.length===m.version&&m.log[0]?.op==='uOpen',error);
+    ids.add(m.id);
+    check(m.sequence===i+1,'开桌顺序有误，请核对完整备份。');
+    const replay=unifiedMatch({...m,by:m.log[0].by},roster,m.id,snapshotTime(m.started),false,i+1);
+    // Strip later appends before reading a correction's replacement rounds. A correction
+    // can deliberately return a match to an empty or half-complete table.
+    const actions=[];
+    let after=m;
+    check(Array.isArray(m.rounds)&&m.rounds.length<=4,error);
+    let remaining=m.rounds.length;
+    for(let i=m.log.length-1;i>=1;i--){
+      const entry=m.log[i];
+      check(object(entry)&&typeof entry.op==='string',error);
+      const {op,by,reason,reviewer}=entry;
+      const action={op,by,reason,reviewer,version:i};
+      if(op==='uRound'){
+        check(remaining>0,error);
+        action.round=after.rounds[--remaining];
+      }
+      if(op==='uCorrect')action.rounds=after.rounds.slice(0,remaining);
+      if(op==='uPenalty'||op==='uVoid')action.penalties=after.penalties;
+      if(op!=='uRound'&&op!=='uConfirm'){
+        after=entry.before;
+        check(object(after)&&Array.isArray(after.rounds)&&after.rounds.length<=4,error);
+        remaining=after.rounds.length;
+      }
+      actions.push(action);
+    }
+    for(const a of actions.reverse())unifiedAdvance(replay,a,snapshotTime(m.log[a.version].at));
+    check(equal(m,replay),error);
+    return replay;
+  });
+  unifiedSlots(matches);
+  return {schema:1,target:raw.target,players,matches};
+}
+
 // On export project approved fields only. On import reject even unused extra fields.
 // Never spread external objects into rows consumed by the league.
 function snapshotTerm(raw,importing){
@@ -158,7 +346,7 @@ function snapshotTerm(raw,importing){
     check(teams.has(id),'备份含没有对应队伍的记录。');
     return teams.get(id);
   }
-  fields(raw,['id','name','first','demo','teams','desks'],['calendar','members']);
+  fields(raw,['id','name','first','demo','teams','desks'],['calendar','members','unified']);
   check(raw.demo===false&&[4,5,6].includes(raw.first)&&Array.isArray(raw.teams)&&raw.teams.length<=500&&
     Array.isArray(raw.desks)&&raw.desks.length<=4000,'备份中的学期、规则或记录数无效。');
 
@@ -190,6 +378,13 @@ function snapshotTerm(raw,importing){
   }
   const t={id:identity(raw.id),name:portable(raw.name,32,'学期'),first:raw.first,demo:false,teams:[],desks:[]};
   if(Object.hasOwn(raw,'members'))t.members=memberList(raw.members);
+  if(Object.hasOwn(raw,'unified')){
+    try{t.unified=snapshotUnified(raw.unified);}
+    catch(e){
+      if(e instanceof Refusal)throw new Refusal(e.message,400);
+      throw e;
+    }
+  }
   for(const item of raw.teams){
     fields(item,['id','name','p1','p2','retired']);
     check(typeof item.retired==='boolean','队伍状态无效。');
@@ -266,6 +461,109 @@ function snapshotTerm(raw,importing){
 }
 
 
+'use strict';
+// A projection of the event log. Never persist a derived rank, total or displayed rounding.
+const SGSScore=(()=>{
+  const titles={gd:'掼蛋',tx:'德州'};
+  const status={open:'进行中',submitted:'待复核',confirmed:'已确认',hold:'冻结',void:'已作废'};
+  const sum=xs=>xs.reduce((a,b)=>a+b,0);
+  const mean=xs=>xs.length?sum(xs)/xs.length:null;
+  function guard(test,reason){if(!test)throw Error(reason)}
+  function checkChips(chips,n){
+    guard(Array.isArray(chips)&&chips.length===n&&n>=4&&n<=8,'请逐座核对，德州为 4–8 人。');
+    guard(chips.every(c=>Number.isInteger(c)&&c>=0&&c<=400*n&&c%10===0),'余额必须是非负的 10 的倍数。输光填 0。');
+    const delta=sum(chips)-400*n;
+    guard(delta===0,'总计 '+sum(chips)+'，比应有的 '+400*n+(delta>0?' 多 ':' 少 ')+Math.abs(delta)+' 点。请先清点。');
+  }
+  function guandan(rounds){
+    guard(rounds.length<=4&&rounds.every(r=>/^[AB][234]$/.test(r)),'掼蛋赛果不完整。');
+    const a=sum(rounds.map(r=>r[0]==='A'?10-Number(r[1]):Number(r[1])+1));
+    const b=rounds.length*11-a,d=2.5*(a-b);
+    return {a,b,scores:rounds.length===4?[50+d,50+d,50-d,50-d]:null};
+  }
+  function texas(upper,lower){
+    const n=upper.length;
+    checkChips(upper,n); checkChips(lower,n);
+    const net=upper.map((x,i)=>x+lower[i]-800);
+    const P=sum(net.filter(x=>x>0)),M=Math.max(...net.map(Math.abs));
+    const D=10+Math.max(60,(P+M)/2),K=12+4*n;
+    return {P,M,D,K,net,scores:net.map(x=>50+K*x/D)};
+  }
+  function result(m){
+    if(m.game==='gd')return guandan(m.rounds);
+    for(const r of m.rounds)checkChips(r.chips,m.players.length);
+    return m.rounds.length===2?texas(m.rounds[0].chips,m.rounds[1].chips):{scores:null};
+  }
+  function ranked(rows,value){
+    let rank=0,last;
+    return rows.slice().sort((a,b)=>value(b)-value(a)).map((v,i)=>{
+      if(!i||Math.abs(value(v)-last)>1e-9){rank=i+1;last=value(v)}
+      return {...v,rank};
+    });
+  }
+  function board(u){
+    const people=new Map(u.players.map(p=>[p.id,{...p,events:[],gd:[],tx:[],slots:0,pending:0,points:[]}]));
+    const details=[],audit=[];
+    for(const m of u.matches){
+      const calc=result(m);
+      guard(m.status!=='confirmed'||!!calc.scores,'已确认的比赛缺少赛果。');
+      m.players.forEach((id,i)=>{
+        const p=people.get(id),penalty=m.penalties.includes(id);
+        const value=penalty&&['void','confirmed'].includes(m.status)?0:m.status==='confirmed'?calc.scores[i]:null;
+        let use='不计';
+        if(m.official&&(m.status!=='void'||penalty)){
+          const count=++p.slots<=u.target;
+          use=!count?'超额':value===null?'待核':'计入';
+          if(value!==null){
+            p[m.game].push(value);
+            if(count)p.points.push(value);
+          }else if(count)p.pending++;
+        }
+        p.events.push({m,i,use,value});
+        details.push([m.day,m.number,titles[m.game],m.official?'正式':'交流',status[m.status],i+1,p.name,value,use,
+          penalty?'是':'',m.game==='gd'?m.rounds.join(' '):'',m.rounds[0]?.chips?.[i],m.rounds[1]?.chips?.[i],
+          calc.net?.[i],m.signer,m.reviewer,m.id,id,
+          m.rounds[0]?.duration,m.rounds[0]?.firstOut,m.rounds[1]?.duration,m.rounds[1]?.firstOut]);
+      });
+      m.log.forEach((a,i)=>audit.push([m.id,i+1,a.at,a.op,a.by,a.reviewer||'',a.reason]));
+    }
+    const all=[...people.values()];
+    for(const p of all){
+      p.n=p.points.length;
+      p.score=p.n?1000+sum(p.points.map(s=>s-50))/Math.sqrt(p.n):1000;
+      p.group=p.n===u.target?'正式榜':p.n>=4?'暂排名':'未上榜';
+    }
+    const rows=['正式榜','暂排名','未上榜'].flatMap(group=>
+      ranked(all.filter(p=>p.group===group),p=>p.score).map(p=>group==='未上榜'?{...p,rank:null}:p));
+    const singles=game=>ranked(all.filter(p=>p[game].length),p=>mean(p[game]));
+    return {rows,details,audit,people,singles};
+  }
+  function diagnostics(u){
+    const sample=u.matches.filter(m=>m.official&&m.status==='confirmed'&&!m.penalties.length);
+    const groups=[0,4,5,6,7,8].map(size=>{
+      const matches=sample.filter(m=>size?m.game==='tx'&&m.players.length===size:m.game==='gd');
+      const values=matches.flatMap(m=>result(m).scores);
+      const spread=values.length?Math.sqrt(mean(values.map(v=>(v-50)**2))):0;
+      const missed=matches.filter(m=>m.rounds.some(x=>x.missed>0)).length;
+      const longWait=matches.filter(m=>m.rounds.some(x=>x.wait>10)).length;
+      return {size,count:matches.length,spread,missed,longWait};
+    });
+    const gd=groups[0],tx=sum(groups.slice(1).map(g=>g.count));
+    const factor=gd.count>=30&&tx>=30&&gd.spread>0?Math.min(50/44,gd.spread/Math.sqrt(875/3)):null;
+    const pairs=new Map();
+    for(const m of sample.filter(m=>m.game==='gd')){
+      for(const ids of [m.players.slice(0,2),m.players.slice(2)]){
+        const pair=ids.sort().join('/');
+        pairs.set(pair,1+(pairs.get(pair)||0));
+      }
+    }
+    const repeat=Math.max(0,...pairs.values());
+    return {groups,tx,gd:gd.count,factor,repeat,
+      payload:{kind:'unified',groups:groups.map(g=>[g.size,g.count,Math.round(100*g.spread),g.missed,g.longWait]),repeat}};
+  }
+  return {titles,status,mean,checkChips,guandan,texas,result,board,diagnostics};
+})();
+
 // Read only. ID assignment on import intentionally mirrors the deployed validator, inside this page only.
 const el=id=>document.getElementById(id);
 const files=[null,null],tokens=[0,0],messages=['',''];
@@ -291,7 +589,8 @@ function inspect(raw){
   const normalized=term.desks.map(({id,a,b,games,labels,...desk})=>({...desk,a:index.get(a),b:index.get(b),
     games:games.map(({id,...v})=>v)}));
   const plan=term.calendar?{roster:term.calendar.roster.map(id=>index.get(id)),rounds:term.calendar.rounds.map(r=>({day:r.day,pairs:r.pairs.map(pair=>pair.map(id=>index.get(id))),bye:r.bye===null?null:index.get(r.bye)}))}:null;
-  return {term,list,n,z,c,open,sum,roster,normalized,plan,index};
+  const individual=term.unified?SGSScore.board(term.unified).rows:null;
+  return {term,list,n,z,c,open,sum,roster,normalized,plan,index,individual};
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function compare(a,b){
@@ -300,6 +599,20 @@ function compare(a,b){
   if(!same(a.term.members||[],b.term.members||[]))differences.push('社团成员名单');
   if(!same(a.roster,b.roster))differences.push('队伍、搭档、顺序或停用状态');
   if(!same(a.plan,b.plan))differences.push('赛程或轮空队伍');
+  const u=a.term.unified,v=b.term.unified;
+  if(!!u!==!!v)differences.push('个人综合赛数据缺失或新增');
+  if(u&&v){
+    if(u.target!==v.target)differences.push('综合赛评奖场次');
+    if(!same(u.players,v.players))differences.push('综合赛名单、编号或顺序');
+    if(u.matches.length!==v.matches.length)differences.push('综合赛桌次数量');
+    for(let i=0;i<Math.min(u.matches.length,v.matches.length);i++){
+      const {rounds:r,log:g,...x}=u.matches[i],{rounds:s,log:h,...y}=v.matches[i];
+      const label='综合赛第 '+(i+1)+' 桌（'+x.day+' '+x.number+' 号桌）';
+      if(!same(x,y))differences.push(label+'的登记、座位、状态、复核或纪律记录');
+      if(!same(r,s))differences.push(label+(x.game==='tx'?'的筹码、手数、等待或漏大盲记录':'的逐局赛果'));
+      if(!same(g,h))differences.push(label+'的变更记录');
+    }
+  }
   if(a.normalized.length!==b.normalized.length)differences.push('桌次数量');
   for(let i=0;i<Math.min(a.normalized.length,b.normalized.length);i++){
     const {games:g,...x}=a.normalized[i],{games:h,...y}=b.normalized[i];
@@ -316,7 +629,26 @@ function compare(a,b){
   return differences;
 }
 function summary(p,show){
-  return (show?p.term.name+' · ':'')+p.term.teams.length+' 队 · '+p.n+' 局 · '+nf.format(p.sum)+' 分';
+  const u=p.term.unified;
+  return (show?p.term.name+' · ':'')+p.term.teams.length+' 队 · '+p.n+' 局 · '+nf.format(p.sum)+' 分'+
+    (u?' · 综合赛 '+u.players.length+' 人 '+u.matches.length+' 桌':'');
+}
+function individual(a,show){
+  const u=a?.term.unified;
+  el('legacy').hidden=el('individual').hidden=!u;
+  el('persons').replaceChildren();text('games','');text('progress','');
+  if(!u)return;
+  const index=new Map(u.players.map((p,i)=>[p.id,i+1])),games=u.matches;
+  const count=game=>games.filter(m=>m.game===game).length;
+  text('games',u.players.length+' 人 · 掼蛋 '+count('gd')+' 桌 · 德州 '+count('tx')+' 桌 · 评奖取前 '+u.target+' 场');
+  text('progress',Object.entries(SGSScore.status).map(([s,title])=>title+' '+games.filter(m=>m.status===s).length).join(' · '));
+  for(const p of a.individual){
+    const alias=show?p.name:'社员 '+String(index.get(p.id)).padStart(2,'0');
+    const row=el('persons').insertRow();
+    for(const value of [p.group+(p.rank?' '+p.rank:''),alias,p.n,p.pending,p.n?p.score.toFixed(2):'—']){
+      row.insertCell().textContent=String(value);
+    }
+  }
 }
 function render(){
   const [a,b]=files,show=el('names').checked;
@@ -332,6 +664,7 @@ function render(){
   el('matches').replaceChildren();el('rows').replaceChildren();text('status','');
   el('status').className='';
   text('count','');text('formula','');text('name','');
+  individual(a,show);
   if(!a)return;
   text('name',show?a.term.name:'原学期');
   const members=a.term.members||[],teachers=members.filter(x=>x.role==='teacher').length;

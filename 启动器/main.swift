@@ -109,7 +109,8 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
         let pages = section("前往")
         let tabs = [("牌桌现场", "home"), ("联赛赛程", "fixtures"), ("积分榜", "rank"),
-                    ("对局记录", "history"), ("固定搭档", "teams"), ("联赛复盘", "review")]
+                    ("对局记录", "history"), ("固定搭档", "teams"), ("联赛复盘", "review"),
+                    ("综合赛 · 掼蛋与德州", "unified")]
         for (i, tab) in tabs.enumerated() { command(pages, tab.0, String(i + 1), tab.1) }
         pages.addItem(.separator())
         pages.addItem(withTitle: "重新加载当前页面", action: #selector(reloadPage), keyEquivalent: "r").target = self

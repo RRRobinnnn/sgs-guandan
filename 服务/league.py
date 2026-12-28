@@ -1,4 +1,4 @@
-"""Fixed pairs, term standings and durable transactions on the host Mac."""
+"""Fixed pairs, individual competitions and durable host transactions."""
 from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
 import json
@@ -251,7 +251,11 @@ def excel(term):
     three = dict(name="固定搭档", columns=[("队名", 24, "text"), ("队员一", 20, "text"), ("队员二", 20, "text"), ("状态", 12, "text")],
                  rows=[[t["name"], t["p1"], t["p2"], "停用" if t["retired"] else "在用"] for t in term["teams"]])
     prefix = "【示例】" if term["demo"] else ""
-    return make_book(f'{prefix}{term["name"]}   ·   掼蛋 {term["first"]} / 3 / 2 / 1', [one, two, three])
+    sheets = [one, two, three]
+    if "unified" in term:
+        import unified
+        sheets.extend(dict(s, title=f'{prefix}{term["name"]}   ·   综合赛') for s in unified.worksheets(term["unified"]))
+    return make_book(f'{prefix}{term["name"]}   ·   掼蛋 {term["first"]} / 3 / 2 / 1', sheets)
 
 def changed_label(desk):
     # Correcting a label must refresh connected phones without invalidating queued results.
@@ -283,6 +287,8 @@ def archive_item(book, term, kind, record, title, index):
         n = sum(not g["void"] for g in record.get("games", []))
     item = dict(id=uid(), term=term["id"], kind=kind, when=datetime.now(CST).isoformat(timespec="seconds"),
                 name=title, games=n, record=record, index=index, first=term["first"])
+    if kind == "term" and "unified" in record:
+        item["individual"] = len(record["unified"]["matches"])
     book.setdefault("bin", []).append(item)
     return item
 
@@ -338,11 +344,19 @@ def restore_item(book, term, body):
 
 def change(book, body, phone=None):
     """One action applies to a private copy. Commit only after full validation."""
+    import unified
+
     op = body.get("op")
     terms = book["terms"]
     if phone is not None:
-        check(op in ("add", "edit", "void", "restore", "close") and phone == body.get("desk"),
-              "手机只可以给本桌记分。", 403)
+        if phone.startswith("u."):
+            check(op in ("uRound", "uConfirm", "uHold") and
+                  phone == f'u.{body.get("term")}.{body.get("match")}', "手机只可以给本桌记分。", 403)
+            m = get(get(terms, body["term"])["unified"]["matches"], body.get("match"))
+            check(m["status"] in ("open", "submitted"), "本桌已锁定，请联系负责人。", 409)
+        else:
+            check(op in ("add", "edit", "void", "restore", "close") and phone == body.get("desk"),
+                  "手机只可以给本桌记分。", 403)
     if op == "newTerm":
         name, first = label(body.get("name"), 32), body.get("first")
         score(first, "A2")
@@ -353,12 +367,16 @@ def change(book, body, phone=None):
             check(not old["demo"], "示例名单不能复制到空白学期。")
             ts = [team(t) for t in old["teams"] if not t["retired"]]
         term = dict(id=uid(), name=name, demo=False, first=first, teams=ts, desks=[])
+        if body.get("copy"):
+            unified.roster_copy(old, term)
         terms.append(term)
         book["selected"] = term["id"]
         return term["id"]
     term = get(terms, body.get("term"))
     teams, desks = term["teams"], term["desks"]
-    if op == "select":
+    if op in unified.ACTIONS:
+        unified.change(book, term, body)
+    elif op == "select":
         book["selected"] = term["id"]
     elif op == "restoreItem":
         return restore_item(book, term, body)
@@ -377,6 +395,7 @@ def change(book, body, phone=None):
             check(not term["demo"], "请为正式比赛新建空白学期。")
             fresh = dict(id=uid(), name=term["name"], demo=False, first=term["first"],
                          teams=[team(t) for t in teams if not t["retired"]], desks=[])
+            unified.roster_copy(term, fresh)
             if term.get("calendar") and len(fresh["teams"]) >= 2:
                 fresh["calendar"] = draw_calendar(fresh["teams"], term["calendar"]["rounds"][0]["day"])
             terms.append(fresh)
@@ -551,6 +570,9 @@ class Book:
             check(self.data.get("format") == 1 and self.data["terms"], "此积分册版本不兼容。")
             get(self.data["terms"], self.data["selected"])
             for term in self.data["terms"]:
+                if "unified" in term:
+                    import unified
+                    unified.validate(term["unified"])
                 if term.get("demo") and term.get("desks") and len(term.get("teams",[])) == 4 and not any(t["retired"] for t in term["teams"]) and "calendar" not in term:
                     term["calendar"]=draw_calendar(term["teams"],term["desks"][0]["day"],demo=True)
                 for m in term["desks"]:
@@ -585,19 +607,30 @@ class Book:
     def term(self, tid=None):
         return get(self.data["terms"], tid or self.data["selected"])
 
+    def _linkable(self, tid, mid):
+        term = self.term(tid)
+        if isinstance(mid, str) and mid.startswith("u."):
+            # A restored term retains the original match ids, but never its links.
+            check(mid.startswith(f'u.{term["id"]}.'), "请核对学期和桌码。", 403)
+            m = get(term.get("unified", {}).get("matches", []), mid.split(".", 2)[-1])
+            check(m["status"] in ("open", "submitted"), "本桌已锁定。", 409)
+        else:
+            m = get(term["desks"], mid)
+            check(not m["closed"], "本桌已经收桌。", 409)
+        return m
+
     def link(self, tid, mid):
         with self.lock:
-            m = get(self.term(tid)["desks"], mid)
-            check(not m["closed"], "本桌已经收桌。", 409)
+            self._linkable(tid, mid)
             if mid not in self.links:
-                self.links[mid] = (tid, secrets.token_urlsafe(20))
+                self.links[mid] = (self.term(tid)["id"], secrets.token_urlsafe(20))
             return self.links[mid][1]
 
     def renew_link(self, request):
         with self.lock:
             tid, mid = request.get("term"), request.get("desk")
-            m = get(self.term(tid)["desks"], mid)
-            check(not m["closed"] and m["version"] == request.get("version") and
+            m = self._linkable(tid, mid)
+            check(type(request.get("version")) is int and m["version"] == request.get("version") and
                   self.links.get(mid) == (tid, request.get("key")),
                   "桌码或本桌成绩已更新，请重新核对。", 409)
             self.links.pop(mid)
@@ -633,6 +666,8 @@ class Book:
                 self.recent.pop(next(iter(self.recent)))
             if body["op"] in ("reopen", "move", "archiveDesk"):
                 self.links.pop(body["desk"], None)
+            if body["op"] in ("uCorrect", "uResume", "uRestore", "uVoid", "uPenalty"):
+                self.links.pop(f'u.{tid}.{body["match"]}', None)
             if body["op"] in ("archiveTerm", "restartTerm"):
                 self.links = {k:v for k, v in self.links.items() if v[0] != body["term"]}
             if body["op"] in ("rename", "replacePair"):
@@ -648,6 +683,17 @@ class Book:
             if secret is not None:
                 tid, mid = self.mobile(secret)
                 term = self.term(tid)
+                if mid.startswith("u."):
+                    u = term["unified"]
+                    m = get(u["matches"], mid.split(".", 2)[-1])
+                    rev = self.data["rev"]
+                    if str(rev) == after:
+                        return dict(unchanged=True, today=today())
+                    public = dict(schema=1, target=u["target"], matches=[m],
+                                  players=[p for p in u["players"] if p["id"] in m["players"]])
+                    return dict(term=dict(id=tid, name=term["name"], demo=term["demo"], first=term["first"],
+                                          teams=[], desks=[], unified=public), rev=rev, today=today(), unifiedVersion=1,
+                                serverTime=datetime.now(CST).isoformat(timespec="milliseconds"))
                 m = get(term["desks"], mid)
                 revision = str(m["version"]) + "." + str(m["labels"]) if m.get("labels") else m["version"]
                 if str(revision) == after:
@@ -659,7 +705,9 @@ class Book:
             if str(self.data["rev"]) == after:
                 return dict(unchanged=True, today=today(), selected=self.data["selected"])
             return dict(term=term, rev=self.data["rev"], today=today(), selected=self.data["selected"], warning=self.warning,
+                        unifiedVersion=1,
                         terms=[dict(id=t["id"], name=t["name"], demo=t["demo"]) for t in self.data["terms"]],
-                        bin=[{k:o[k] for k in ("id","kind","name","games","when")} for o in reversed(self.data.get("bin",[]))
+                        bin=[{k:o[k] for k in ("id","kind","name","games","when","individual") if k in o} for o in reversed(self.data.get("bin",[]))
                              if o["kind"] == "term" or o["term"] == term["id"]],
-                        ruleLocked=rule_locked(self.data, term), standings=standings(term))
+                        ruleLocked=rule_locked(self.data, term), standings=standings(term),
+                        **({"serverTime": datetime.now(CST).isoformat(timespec="milliseconds")} if "unified" in term else {}))

@@ -104,9 +104,17 @@ def exercise(wrangler, work, env, owner, origin):
         desk = write("open", day="2026-12-20", number=2, a=a, b=b)["term"]["desks"][0]
         scored = write("batch", desk=desk["id"], version=0, results=["A2", "B3"])
         verify(scored, 2, [12, 10])
+        listed = write("uPlayers", names=[f"测试席{i}" for i in range(1, 9)], rev=scored["rev"])
+        players = [p["id"] for p in listed["term"]["unified"]["players"]]
+        opened = write("uOpen", day=desk["day"], game="tx", number=1, minutes=40, slow=False, by="甲",
+                       official=True, players=players, rev=listed["rev"])
+        match = opened["term"]["unified"]["matches"][0]
+        upper = dict(chips=[500, 300] + [400] * 6, hands=5, wait=0, missed=0)
+        playing = write("uRound", match=match["id"], version=1, by="甲", round=upper)
         backup = admin("snapshot?term=" + initial)
+        check(backup["term"]["unified"] == playing["term"]["unified"], "未完赛的综合赛记录有变化。")
         check(owner not in json.dumps(backup) and old_editor not in json.dumps(backup), "备份含旧身份。")
-        print("源库已导出合成学期。2 局，12 比 10。", flush=True)
+        print("源库已导出合成学期。掼蛋 2 局，12 比 10。八人德州已记上段。", flush=True)
 
     previous, owner = owner, "SGS-OWNER-" + secrets.token_hex(32)
     (site / ".dev.vars").write_text("SGS_OWNER_HASH=" + hashlib.sha256(owner.encode()).hexdigest() + "\n")
@@ -133,6 +141,7 @@ def exercise(wrangler, work, env, owner, origin):
               admin("snapshot", payload)["term"]["id"] == current and len(admin("read")["terms"]) == 2,
               "恢复没有隔离旧学期或重复恢复。")
         verify(restored, 2, [12, 10])
+        check(restored["term"]["unified"] == backup["term"]["unified"], "综合赛上段、座位或署名丢失。")
         check(not any(v["active"] for v in admin("invites").values()), "旧邀请码残留。")
         admin("write", dict(op="select", req=uid(), term=current))
         editor = admin("invites", dict(op="issue", role="editor"))["code"]
@@ -148,6 +157,18 @@ def exercise(wrangler, work, env, owner, origin):
         verify(edit("write", add), 3, [18, 15])
         edit("write", dict(add, req=uid()), 409)
         verify(watch("read"), 3, [18, 15])
+        lower = dict(op="uRound", req=uid(), term=current, match=match["id"], version=2,
+                     round=dict(upper, chips=[400] * 8), by="甲")
+        watch("write", lower, 403)
+        edit("write", lower)
+        edit("write", lower)
+        confirm = dict(op="uConfirm", req=uid(), term=current, match=match["id"], version=3, by="乙")
+        final = edit("write", confirm)["term"]["unified"]
+        completed = final["matches"][0]
+        check(completed["rounds"] == [upper, lower["round"]] and completed["status"] == "confirmed"
+              and completed["reviewer"] == "乙", "综合赛续记或复核失败。")
+        public = watch("read")["term"]["unified"]["matches"][0]
+        check(not public["log"] and not public["reviewer"] and not public["signer"], "观众可见内部复核记录。")
         print("新库恢复完成，旧身份失效。记分员提交、观众读取、拒绝越权和冲突均通过。", flush=True)
 
     with server("restart", "new-db", restart=True) as port:
@@ -157,6 +178,7 @@ def exercise(wrangler, work, env, owner, origin):
             check(user("read")["selected"] == current, "重启后默认学期有变化。")
             verify(user("read"), 3, [18, 15])
         verify(client(port, editor, web)("write", add), 3, [18, 15])
+        check(admin("snapshot?term=" + current)["term"]["unified"] == final, "重启后综合赛记录有变化。")
         admin("invites", {"op": "revoke", "role": "editor"})
         client(port, editor, web)("read", status=401)
-        print("本机重启后 3 局，18 比 15。原编号重试未重记，撤销邀请码生效。")
+        print("重启后掼蛋 3 局，18 比 15。德州两段、复核和变更记录完整。原编号重试未重记，撤销邀请码生效。")

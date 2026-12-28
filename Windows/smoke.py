@@ -38,7 +38,8 @@ def resources(hub):
     assert "SGS" in index and 'name="sgs-league"' not in index
     includes = set(re.findall(r'(?:src|href)="(?:\./)?([\w.-]+\.(?:css|js))"', index))
     required = {"app.js", "cloud.js", "cloud-export.js", "cloud.css", "live.js",
-                "stadium.css", "frames.js", "tabletop.js", "advisor.js", "insights.js"}
+                "stadium.css", "frames.js", "tabletop.js", "advisor.js", "insights.js",
+                "unified.js", "unified-score.js", "unified.css"}
     assert required <= includes <= server.FILES
     origin = "https://sgs-guandan-league.vastolive25.chatgpt.site"
     allowed = re.search(r"(?:^|;)\s*connect-src\s+([^;]+)", headers["Content-Security-Policy"])
@@ -95,6 +96,33 @@ def check_export(hub, term, phone):
         assert [logs[f"C{i}"] for i in range(3, 7)] == ["1", "2", "3", "4"] and "C7" not in logs
         assert [logs["J3"], logs["K3"], logs["J5"], logs["K5"]] == ["6", "4", "5", "5"]
         assert teams["A5"] == "=1+1" and teams["A6"] == "西队"
+
+
+def check_individual(hub, term, day, write, original):
+    current = request(hub, "/api/read")
+    people = write("uPlayers", term=term, rev=current["rev"], names=["虚构" + str(i) for i in range(8)])
+    ids = [p["id"] for p in people["term"]["unified"]["players"]]
+    draw = write("uDraw", term=term, rev=people["rev"], by="社长", day=day,
+                 gd=ids[:4], tx=ids[4:], minutes=35, slow=False)
+    gd, tx = draw["term"]["unified"]["matches"]
+    assert gd["game"] == "gd" and tx["game"] == "tx" and tx["started"] == gd["started"]
+    phone = request(hub, f"/api/invite?term={term}&desk=u.{term}." + tx["id"])["key"]
+    base = dict(op="uRound", term=term, version=1, by="录入员", req=secrets.token_hex(12))
+    request(hub, "/api/write", auth=phone, body=dict(base, match=gd["id"], round="A2"), status=403)
+    for i, amounts in enumerate([[520, 440, 360, 280], [460, 420, 380, 340]]):
+        half = dict(chips=amounts, hands=6, wait=0, missed=0, duration=700)
+        body = dict(base, match=tx["id"], version=i+1, round=half, req=secrets.token_hex(12))
+        view = request(hub, "/api/write", auth=phone, body=body)["term"]
+        assert not view["teams"] and not view["desks"] and len(view["unified"]["matches"]) == 1
+    final = write("uConfirm", term=term, match=tx["id"], version=3, by="复核员")
+    assert final["term"]["desks"] == original and final["term"]["unified"]["matches"][1]["status"] == "confirmed"
+    data = request(hub, f"/api/export?term={term}", raw=True)
+    with ZipFile(BytesIO(data)) as z:
+        assert z.testzip() is None and "xl/worksheets/sheet6.xml" in z.namelist()
+        xml = ET.fromstring(z.read("xl/worksheets/sheet5.xml"))
+        cells = {c.get("r"): "".join(c.itertext()) for c in xml.findall(".//{*}c")}
+        assert round(float(cells["H7"]), 2) == 72.91 and cells["N7"] == "180" and cells["S7"] == "700"
+    return final["term"]["unified"]
 
 
 def run(serving, exclusive, in_use):
@@ -158,6 +186,7 @@ def run(serving, exclusive, in_use):
                     for r in updated["standings"]] == [(b, 1, 22, 4, 1), (a, 2, 18, 4, 1)]
             assert not updated["term"]["desks"][1]["games"]
             check_export(hub, term, phone)
+            unified = check_individual(hub, term, day, write, updated["term"]["desks"])
             old = hub.admin
         with serving(root) as second:
             assert second.admin != old
@@ -165,6 +194,7 @@ def run(serving, exclusive, in_use):
             request(second, "/api/read", auth=phone, status=403)
             saved = request(second, "/api/read")["term"]
             assert saved["id"] == term and saved["first"] == 4
+            assert saved["unified"] == unified
             assert [g["result"] for g in saved["desks"][0]["games"]] == ["A3", "B2", "A4", "B3"]
             assert (root / "snapshots/previous.json").is_file()
     # A challenge prevents an unrelated zero-exit binary or an older test from passing CI.

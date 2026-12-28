@@ -222,10 +222,41 @@ import Foundation
             check((try? AIClient(body:with(report,extra),completion:{_ in}))==nil,"extra request field or embedded credential")
         }
     }
+    static func unifiedCases() {
+        let rows:[[Any]]=[[0,1,5000,0,0],[4,1,0,1,1],[5,0,0,0,0],[6,0,0,0,0],[7,0,0,0,0],[8,1,1708,0,1]]
+        let sample:Object=["kind":"unified","groups":rows,"repeat":1]
+        verify(sample,label:"unified")
+        let prompt=(try? LeagueAnalysis.prompt(sample)) ?? ""
+        check(prompt.contains("综合赛") && prompt.contains("不能修改积分") && prompt.contains("8,1,1708,0,1"),"unified prompt")
+        check(!prompt.contains("用户提问") && !prompt.contains("队号"),"no legacy questions or team IDs")
+        var texas=rows
+        texas[0]=[0,0,0,0,0]
+        verify(with(sample,["groups":texas,"repeat":0]),label:"texas only")
+        func reject(_ patch:Object) {
+            let payload=with(sample,patch)
+            check((try? LeagueAnalysis.prompt(payload))==nil,"reject invalid unified stats")
+            let body=with(request(oa,fakeOA),["analysis":payload])
+            check((try? AIClient(body:body,completion:{_ in}))==nil,"no malformed unified request")
+        }
+        for patch:Object in [["repeat":false],["repeat":0],["repeat":2],["name":"private"],["history":[]],
+                            ["question":"private"],["groups":Array(rows.prefix(5))],["groups":texas],
+                            ["groups":[0,4,5,6,7,8].map { [$0,0,0,0,0] },"repeat":0]] {
+            reject(patch)
+        }
+        let changes:[(Int,[Any])]=[(0,[0,1,5001,0,0]),(0,[0,1,0,1,0]),(0,[0,1,0,0,1]),(1,[4,1,0,0,0,1]),
+            (1,[4,1]),(1,[4,1000,0,0,0]),(1,[4,1,0,2,1]),(1,[4,1,0,0,2]),(1,[4,1,1981,1,1]),
+            (1,[4,true,0,0,0]),(1,[4,1,0.5,0,0]),(1,[4,1,"private",0,0]),(1,[5,1,0,0,0]),(2,[5,0,1,0,0])]
+        for (i,row) in changes {
+            var bad=rows
+            bad[i]=row
+            reject(["groups":bad])
+        }
+    }
     static func main() {
         credentials()
         successCases()
         badCases()
+        unifiedCases()
         if CommandLine.arguments.count > 1 {
             guard CommandLine.arguments.count==2,
                   let data=try? Data(contentsOf:URL(fileURLWithPath:CommandLine.arguments[1])),
@@ -235,7 +266,7 @@ import Foundation
             }
             let before = failures
             for (index,payload) in payloads.enumerated() {verify(payload,label:"UI payload \(index+1)")}
-            let covered=Set(payloads.compactMap { $0["kind"] as? String }).intersection(tasks)
+            let covered=Set(payloads.compactMap { $0["kind"] as? String }).intersection(tasks + ["unified"])
             print("Checked \(payloads.count) UI inputs, \(covered.count) task types on both adapters, \(failures-before) UI failures.")
         }
         print("\(failures==0 ? "PASS":"FAIL") \(checks) offline assertions, \(failures) failures. No URL session created.")

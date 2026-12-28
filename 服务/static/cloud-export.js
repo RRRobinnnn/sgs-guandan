@@ -1,5 +1,5 @@
 'use strict';
-// Build one synchronized semester locally. Only the three scorebook tables enter the file.
+// Build one synchronized semester locally. Use only records visible to this role.
 (() => {
   const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
   const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -26,7 +26,7 @@
     }
     const standings=rank(stats(term.desks));
     if(!checkTotals(term.desks,standings).valid)throw Error();
-    return [
+    const sheets=[
       {name:'学期积分榜',columns:[
         ['排名',9,integer],['固定队',21,text],['队员一',16,text],['队员二',16,text],
         ['总积分',12,integer],['活动日',11,integer],['小局',10,integer],['头游',10,integer],
@@ -43,6 +43,28 @@
       {name:'固定搭档',columns:[['队名',24,text],['队员一',20,text],['队员二',20,text],['状态',12,text]],
         rows:term.teams.map(t=>[t.name,t.p1,t.p2,t.retired?'停用':'在用'])}
     ];
+    if(term.unified){
+      const {rows,details,audit}=SGSScore.board(term.unified);
+      sheets.push({name:'个人综合榜',columns:[
+        ['组别',14,text],['排名',9,integer],['社员',20,text],['综合积分',14,decimal],
+        ['已计场次',12,integer],['占位待核',12,integer],['评奖场次',12,integer],
+        ['掼蛋场次',12,integer],['掼蛋场均',12,decimal],['德州场次',12,integer],
+        ['德州场均',12,decimal],['社员编号',23,text]
+      ],rows:rows.map(p=>[p.group,p.rank,p.name,p.score,p.n,p.pending,term.unified.target,p.gd.length,
+        SGSScore.mean(p.gd),p.tx.length,SGSScore.mean(p.tx),p.id])},
+      {name:'个人比赛明细',columns:[
+        ['活动日期',16,date],['桌号',9,integer],['项目',12,text],['类型',12,text],
+        ['状态',12,text],['座位',9,integer],['社员',20,text],['表现分',13,decimal],
+        ['综合榜',12,text],['纪律零分',12,text],['掼蛋赛果',18,text],
+        ['上段余额',12,integer],['下段余额',12,integer],['净赢',12,integer],
+        ['记分员',20,text],['复核人',20,text],['比赛编号',23,text],['社员编号',23,text],
+        ['上段时长秒',16,integer],['上段首次出局秒',18,integer],['下段时长秒',16,integer],['下段首次出局秒',18,integer]
+      ],rows:details},{name:'变更记录',columns:[
+        ['比赛编号',23,text],['版本',9,integer],['时间',30,text],['操作',17,text],['署名',20,text],
+        ['复核人',20,text],['原因',48,text]
+      ],rows:audit});
+    }
+    return sheets;
   }
 
   function styles(){
@@ -163,7 +185,7 @@
     let types=type('workbook.xml','sheet.main')+type('styles.xml','styles');
     tables(term).forEach((s,index)=>{
       const i=index+1,path='worksheets/sheet'+i+'.xml';
-      entries.push(['xl/'+path,sheet(title+s.name,s)]);
+      entries.push(['xl/'+path,sheet((index<3?title:'  SGS   /   '+(term.demo?'【示例】':'')+term.name+'   ·   综合赛   ·   ')+s.name,s)]);
       refs+='<sheet name="'+s.name+'" sheetId="'+i+'" r:id="r'+i+'"/>';
       rels+=relation(i,'worksheet',path);
       types+=type(path,'worksheet');
@@ -191,7 +213,7 @@
     if(typeof cloudUnsent!=='undefined'&&cloudUnsent)return explain('有一笔记分还未收到确认，请先核对记录再导出。');
     let file,name;
     try{
-      name='SGS 掼蛋 · '+T.name.replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g,'_')+'.xlsx';
+      name=(T.unified?'SGS 综合赛 · ':'SGS 掼蛋 · ')+T.name.replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g,'_')+'.xlsx';
       file=workbook(T);
     }catch{
       return explain('学期成绩未能核对完整，请刷新积分板再导出。');
@@ -209,7 +231,7 @@
           a.remove();setTimeout(()=>URL.revokeObjectURL(u),15000);
         }
       }
-      const label=typeof connected!=='undefined'&&!connected?'上次同步的成绩':'学期积分榜、每局明细和固定搭档';
+      const label=typeof connected!=='undefined'&&!connected?'上次同步的成绩':T.unified?'固定搭档与综合赛六张表':'学期积分榜、每局明细和固定搭档';
       toast((native?'已保存 Excel，含':'已发起 Excel 下载，含')+label+'。');
     }catch{
       explain(native?'Excel 保存失败，请换一个可写入的文件夹再试。':'无法下载 Excel，请检查浏览器下载权限再试。');

@@ -106,7 +106,9 @@ async function main(){
   if(args.includes('--showcase')){
     console.log('isolated',work);
     const p=await build(1440,900,false,true);
-    await require('./showcase.cjs')({p,tap,it,modal,nav,assert,fs,path,cp,work,args});
+    // Older production workspaces can still opt into their local film capture.
+    const archive=!args.includes('--current')&&fs.existsSync(path.join(__dirname,'showcase.cjs'));
+    await require(archive?'./showcase.cjs':'./showcase-current.cjs')({p,tap,it,modal,nav,assert,fs,path,cp,work,args});
     assert.deepEqual(failures,[]);assert.equal(issued,0);
     console.log('PASS · 4 hands, final standings, captured without network access');return;
   }

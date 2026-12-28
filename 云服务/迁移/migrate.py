@@ -15,13 +15,17 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 OLD = "https://sgs-guandan-league.vastolive25.chatgpt.site"
 DOWNLOAD = "https://github.com/RRRobinnnn/sgs-guandan/releases/latest"
+FEED = DOWNLOAD.removesuffix("/latest")
 PUBLIC = {
-    "服务": "local.py server.py archives.py league.py workbook.py",
+    "": "package.json",
+    "更新": "public-key.txt",
+    "服务": "local.py server.py archives.py league.py workbook.py unified.py",
     "联机引擎": "engine.mjs schema.sql",
     "云服务": "package-site.mjs snapshot.mjs advisor.mjs advisor.sql worker.mjs cutaway.web.mp4",
     "启动器": ("main.swift Board.swift LocalService.swift AI.swift CredentialStore.swift "
+            "UpdateCore.swift UpdateTransfer.swift Updates.swift InstallUpdate.swift "
             "Analysis.swift ServiceCheck.swift icon.swift build.sh package.py runtime.py dmg.sh"),
-    "Windows": "build.py dashboard.py panel.py smoke.py sgs.ico launcher.c test-windows.ps1",
+    "Windows": "build.py dashboard.py panel.py smoke.py updater.py sgs.ico launcher.c test-windows.ps1",
 }
 PRIVATE = re.compile(rb"SGS-OWNER-[A-Za-z0-9_-]{20,}|sgs[ev]-[a-f0-9]{32}|sk[-_][A-Za-z0-9_-]{20,}|"
                      rb"gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{20,}|/Users/[^/\[\r\n]+/|"
@@ -71,7 +75,19 @@ def copy_public(root, dest, origin, tag, env):
                 text = substitute(text, DOWNLOAD, origin)
                 text = text.replace("扫码下载积分板", "扫码进入联赛").replace("下载公开版本", "打开联赛首页")
             data = text.encode()
-        require(OLD.encode() not in data and DOWNLOAD.encode() not in data, "存在未迁移的旧站点链接 " + name)
+        # An independently hosted league must not auto-install a build that switches
+        # its desktop back to the original league. Only modify the generated copy.
+        if name in ("UpdateCore.swift", "updater.py"):
+            data = substitute(data, FEED.encode(), b"https://disabled.invalid/releases")
+        if name == "main.swift":
+            data = substitute(data, b"updates.start()", b"// Manual distribution for this independent league.")
+            data = substitute(data, b"updates.addMenuItems(to: app)", b"")
+        if name == "panel.py":
+            text = substitute(data.decode(), "启动时检查更新", "由社团分发更新")
+            text = substitute(text, "refresh(False)", "enable(check, 0)")
+            text = substitute(text, "refresh(True)", "return 0")
+            data = text.encode()
+        require(OLD.encode() not in data and FEED.encode() not in data, "存在未迁移的旧站点链接 " + name)
         save(dest / folder / name, data, name.endswith(".sh"))
 
     for folder, names in PUBLIC.items():
@@ -81,7 +97,8 @@ def copy_public(root, dest, origin, tag, env):
         sys.executable, "-I", "-B", "-c",
         'import sys;sys.path.insert(0,".");import server;print(*sorted(server.FILES),sep=chr(10))'
     ], cwd=dest / "服务", env=env, text=True).splitlines()
-    require({"index.html", "cloud.js", "live.js", "cutaway.mp4"} <= set(files), "客户端资源不完整。")
+    require({"index.html", "cloud.js", "live.js", "cutaway.mp4", "unified.js", "unified-score.js",
+             "unified.css"} <= set(files), "客户端资源不完整。")
     for name in files:
         require(re.fullmatch(r"[a-zA-Z0-9_-]+\.(js|html|css|svg|jpg|png|webp)|NOTICE\.txt|cutaway\.mp4", name),
                 "静态资源清单含未批准的路径或类型。")

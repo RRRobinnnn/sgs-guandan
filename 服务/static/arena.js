@@ -40,7 +40,7 @@ function sceneAction(action,d){
 function arenaNavigation(){
   return '<header class="arenaBar"><div class="arenaNav">'+
     btn('term',brand()+'<b>'+esc(T.name)+'</b>'+icon('chevron-down',14),'arenaBrand',{},a11y('切换或新建学期'))+
-    '<nav aria-label="主导航">'+pages.map(([to,symbol],i)=>btn('nav',icon(symbol,17)+'<span>'+headTitles[to]+'</span>',
+    '<nav aria-label="主导航">'+SGSLeague.nav()+pages.map(([to,symbol],i)=>btn('nav',icon(symbol,17)+'<span>'+headTitles[to]+'</span>',
      'sideNav'+(tab===to?' current':''),{to},(tab===to?'aria-current="page" ':'')+a11y(headTitles[to]+' ⌘'+(i+1)))).join('')+'</nav>'+
     '<div class="arenaUtilities">'+clubButton()+(aiEnabled()?btn('apiSettings',icon('sparkle',17)+'<span>'+(isClub()?'AI 服务':'API 设置')+'</span>','tool apiShortcut',{},a11y('API 设置 ⌘,')):'')+
     tool('rules','book-open','计分规则')+tool('export','download','导出整个学期')+

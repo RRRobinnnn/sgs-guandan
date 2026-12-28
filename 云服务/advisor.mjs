@@ -23,6 +23,30 @@ function advisorSensitive(s,privateValues){
 
 function advisorPrompt(a,privateValues){
   function valid(item){check(item,'复盘数据格式或统计不一致，请刷新积分板后再试。');}
+  if(a?.kind==='unified'){
+    // Only six ordered, numeric aggregates. No free text, player IDs or game records.
+    const sizes=[0,4,5,6,7,8];
+    valid(advisorShape(a,['kind','groups','repeat'])&&Array.isArray(a.groups)&&a.groups.length===sizes.length);
+    let total=0;
+    for(const [i,row] of a.groups.entries()){
+      valid(Array.isArray(row)&&row.length===5);
+      const [n,count,spread,missed,longWait]=row;
+      valid(n===sizes[i]&&int(count,0,1000));
+      // Sum of squared net chips <= 2PM and D >= sqrt(PM).
+      const maxSD=n?(12+4*n)*Math.sqrt(2/n):50;
+      valid(int(spread,0,count?Math.round(100*maxSD):0)&&int(missed,0,n?count:0)&&int(longWait,0,n?count:0));
+      total+=count;
+    }
+    const gd=a.groups[0][1];
+    valid(total>0&&total<=1000&&int(a.repeat,gd?1:0,gd));
+    return [
+      '你是社团综合赛的中文数据助理。只分析以下汇总，不能修改积分、权重或裁决。用简短中文给出数字依据和一项下次活动可执行的核查建议，不使用 HTML。',
+      '只含已复核且无纪律分的正式桌。逐组比较表现分的波动，中心为 50 分。标准差读数除以 100。掼蛋理论参考值约 17.08 分。0 桌表示没有样本。两项目各 30 桌仅是初查起点，人数分组仍可能样本不足。不可据此认定违规、推测个人或断言公平。',
+      '人数（0 为掼蛋，其余为德州）,桌数,标准差×100,有人全程在场却没轮到大盲的桌数,单段连续等待超过 10 分钟的桌数。后两列只适用于德州。',
+      ...a.groups.map(row=>row.join(',')),
+      '掼蛋同一搭档最多共同参赛 '+a.repeat+' 场。'
+    ].join('\n');
+  }
   function note(s,limit){
     valid(typeof s==='string'&&Array.from(s).length<=limit&&encoder.encode(s).length<=4*limit&&
       !/[\x00-\x09\x0b-\x1f\x7f-\x9f\ud800-\udfff]/u.test(s));
