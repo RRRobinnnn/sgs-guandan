@@ -8,7 +8,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "test": "node --test 联机引擎/test-engine.mjs 测试/online-snapshot.mjs 测试/advisor-worker.mjs 测试/unified-cloud.mjs 测试/score-parity.mjs 测试/club-public.mjs",
+    "test": "node --test 联机引擎/test-engine.mjs 测试/online-snapshot.mjs 测试/advisor-worker.mjs 测试/unified-cloud.mjs 测试/score-parity.mjs 测试/club-public.mjs 测试/season-verdict.mjs",
     "test:unified": "node 测试/shared-entry.mjs && node 测试/dual-ui.cjs && node 测试/dual-online.mjs && node 测试/unified-offline.cjs && node 测试/portable-archive.cjs"
   },
   "devDependencies": {
